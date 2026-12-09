@@ -29,3 +29,22 @@
  #view-today .spend-meta span{font-size:11px}
  #view-today .spend-meta span:last-child{text-align:left}
 }
+
+/* Unified wallet dashboard */
+#view-today .spend-card{min-height:164px;background:linear-gradient(145deg,#172332,#233b50);box-shadow:none;border:0}
+#view-today .spend-meta{margin-top:24px;padding-top:14px;border-top:1px solid rgba(255,255,255,.2)}
+#view-today #spendDays.negative{color:#ffd4a5}
+#view-today .home-spending-ledger{align-items:flex-start;background:var(--surface-solid)}
+#view-today .home-spending-ledger p{max-width:58%}
+.home-quick-actions,.wallet-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.home-quick-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:68px;border:1px solid var(--separator);border-radius:16px;background:var(--surface-solid);color:var(--text);font-size:12px;font-weight:650}
+.home-quick-actions button span{font-size:23px;line-height:1;color:var(--blue)}
+.home-payday{margin:12px 2px;color:var(--secondary);font-size:12px;line-height:1.5}
+#view-today .account-scroll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;gap:9px}
+#view-today .account-card,#view-today .account-card.protected{width:100%;min-width:0;max-width:none;min-height:108px;background:var(--surface-solid);padding:13px}
+.wallet-heading{display:flex;align-items:center;gap:7px;min-width:0}
+.wallet-heading svg{width:18px;height:18px;fill:none;stroke:var(--secondary);stroke-width:1.7;flex:none;stroke-linecap:round;stroke-linejoin:round}
+#view-today .wallet-heading small{white-space:normal;overflow-wrap:anywhere;font-weight:650;color:var(--text)}
+#view-today .account-card strong{white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.home-quick-actions button:focus-visible,.wallet-actions button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:360px){#view-today .home-spending-ledger{flex-wrap:wrap}#view-today .home-spending-ledger p{max-width:none;flex-basis:100%;text-align:left}}
