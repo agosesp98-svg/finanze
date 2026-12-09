@@ -22,7 +22,9 @@ const FinanceEngine=(()=>{
     if(configured&&/^\d{4}-\d{2}-\d{2}$/.test(configured)&&configured>=today){
       const thisMonthBase=iso(new Date(now.getFullYear(),now.getMonth(),day,12));
       const inCurrentMonth=configured.slice(0,7)===thisMonthBase.slice(0,7);
-      if(configured>derived||(now.getDate()>=day&&inCurrentMonth&&configured>=thisMonthBase))
+      const authorizedLateDay=String(setting(settings,'salaryDelayedTo','')||'')===configured;
+      if(configured>derived||(authorizedLateDay&&now.getDate()>=day&&
+        inCurrentMonth&&configured>=thisMonthBase))
         return configured;
     }
     return derived;
