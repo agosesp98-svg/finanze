@@ -354,7 +354,7 @@ const FinanceEngine=(()=>{
       .reduce((s,b)=>s+Math.max(0,budgetTarget(b)-Number(b.spent||0)),0));
     const salary=salaryDate(settings,now),today=iso(now);
     const obligations=scheduledCommitments(commitments,now,6,liabilities)
-      .filter(c=>c.active!==false&&!c.archived&&!c.paidDate&&c.dueDate&&c.dueDate<salary
+      .filter(c=>c.active!==false&&!c.archived&&!c.paidDate&&c.dueDate&&c.dueDate<=salary
         &&!c.fundedByGoal);
     const linkedAccount=c=>{
       const linked=liabilities.find(l=>
