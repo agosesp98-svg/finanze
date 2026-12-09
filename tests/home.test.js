@@ -22,9 +22,9 @@ for(const outdated of ['id="monthlyPlan"','id="primaryGoal"','home-loan-shortcut
   assert.ok(!home.includes(outdated),'Remove duplicated or technical Home UI: '+outdated);
 }
 assert.ok(app.includes("FinanceEngine.accountAvailability(state,now)"),
-  'Home must calculate free bank cash per account, not global cash or goal savings');
+  'Home must use the shared availability engine');
 assert.ok(app.includes("availability.spendingAvailable"),
-  'Daily spending must use the already-funded spending-account budget');
+  'Daily spending must show the pooled margin');
 assert.ok(app.includes("FinanceEngine.monthBreakdown(state,currentCycle,now)"),
   'Home bills must come from the salary cycle, not a calendar-month estimate');
 assert.ok(app.includes('dues.slice(0,3)'),'Home should show only the first three bills');
@@ -38,3 +38,5 @@ assert.ok(sw.includes("const V='"+version+"'"));
 assert.ok(css.includes('.home-salary>summary'),'Salary action requires accessible collapsed styling');
 
 console.log('Finanze focused Home UI tests: OK');
+
+assert.ok(app.includes('availability.liquid'));assert.ok(app.includes('availability.margin'));assert.ok(home.includes('home-quick-actions'));assert.ok(!home.includes('id="salaryGuideSpend"'));
