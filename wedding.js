@@ -23,7 +23,7 @@ const FinanceWedding=(()=>{
   const cycleOf=inst=>inst.due?(Number(inst.due.slice(8))<10?monthBefore(inst.due.slice(0,7)):inst.due.slice(0,7)):
     (inst.planningMonth||inst.dueMonth||null);
   const remains=inst=>inst.historical?0:Math.max(0,round(Number(inst.plannedMy||0)-Number(inst.paidByMe||0)));
-  let project=null,accounts=[],movements=[],selectedTab='overview',initializing=false;
+  let project=null,accounts=[],movements=[],commitments=[],selectedTab='overview',initializing=false;
 
   function validate(payload){
     if(payload?.kind!=='finanze-wedding-plan'||payload.version!==1||!payload.project||
@@ -63,9 +63,11 @@ const FinanceWedding=(()=>{
 
   async function reload(){
     const results=await Promise.all([
-      FinanceDB.get(STORE,PROJECT_ID),FinanceDB.getAll('accounts'),FinanceDB.getAll('movements')
+      FinanceDB.get(STORE,PROJECT_ID),FinanceDB.getAll('accounts'),
+      FinanceDB.getAll('movements'),FinanceDB.getAll('commitments')
     ]);
-    project=results[0]||null;accounts=results[1]||[];movements=results[2]||[];
+    project=results[0]||null;accounts=results[1]||[];
+    movements=results[2]||[];commitments=results[3]||[];
   }
   async function persist(message){
     await FinanceDB.put(STORE,project);
@@ -138,6 +140,7 @@ const FinanceWedding=(()=>{
       const observed=received.length>0;
       const income=round(observed?received.reduce((a,m)=>a+Number(m.amount||0),0):
         Number(f.incomes[month]||0));
+      const payday=(f.paydayOverrides||{})[month]||null;
       const recurring=recurringForCycle(month);
       const recurringTotal=round(recurring.reduce((a,x)=>a+x.amount,0));
       const ordinary=round(Number(f.monthlyBase||0)+Number((f.extraExpenses||{})[month]||0)+recurringTotal);
@@ -152,7 +155,7 @@ const FinanceWedding=(()=>{
       fund=round(fund+available-due);
       emergencyFund=round(emergencyFund+automatic.emergency);
       return{month,income,observed,ordinary,bills,due,free,reserved,automatic,
-        recurring,recurringTotal,available,fund,emergencyFund};
+        recurring,recurringTotal,available,fund,emergencyFund,payday};
     });
   }
   const button=(title,action,extra='')=>'<button type="button" data-wedding-action="'+esc(action)+'" class="'+extra+'">'+esc(title)+'</button>';
