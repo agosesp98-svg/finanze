@@ -19,7 +19,7 @@ const FinanceEngine=(()=>{
     // A one-off delayed payment (e.g. December 15 instead of the usual 10th)
     // remains the next payday even between the 10th and the actual credit.
     // It never changes the ordinary monthly payday/cycle on later months.
-    if(configured&&/^\\d{4}-\\d{2}-\\d{2}$/.test(configured)&&configured>=today){
+    if(configured&&/^\d{4}-\d{2}-\d{2}$/.test(configured)&&configured>=today){
       const thisMonthBase=iso(new Date(now.getFullYear(),now.getMonth(),day,12));
       const inCurrentMonth=configured.slice(0,7)===thisMonthBase.slice(0,7);
       if(configured>derived||(now.getDate()>=day&&inCurrentMonth&&configured>=thisMonthBase))
