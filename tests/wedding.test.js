@@ -101,6 +101,17 @@ async function main(){
   assert.equal(planned[0].emergencyFund,50);
   assert.equal(planned[0].fund,80,'Wedding allocation offsets only its half of reserved savings');
   assert.equal(planned[2].emergencyFund,150);
+  storage['wedding-main'].forecast.iphoneRateCorrection={
+    baselineMonthly:98.07,actualMonthly:103.46,
+    startMonth:'2026-12',endMonth:'2026-12'
+  };
+  const corrected=wedding.forecast();
+  assert.equal(corrected[0].phoneAdjustment,5.39);
+  assert.equal(corrected[1].phoneAdjustment,-98.07);
+  assert.equal(corrected[0].ordinary,225.39,
+    'During payment plan only the insurance difference is added');
+  assert.equal(corrected[1].ordinary,141.93,
+    'After payoff the old device payment disappears from expenses');
   assert.equal(root.innerHTML.includes('Riepilogo'),true);
   assert.equal(root.innerHTML.includes('Previsioni'),true);
   assert.equal(root.innerHTML.includes('Pagamenti'),true);
