@@ -143,7 +143,16 @@ const FinanceWedding=(()=>{
       const payday=(f.paydayOverrides||{})[month]||null;
       const recurring=recurringForCycle(month);
       const recurringTotal=round(recurring.reduce((a,x)=>a+x.amount,0));
-      const ordinary=round(Number(f.monthlyBase||0)+Number((f.extraExpenses||{})[month]||0)+recurringTotal);
+      // The old baseline already contained the device installment. Add
+      // insurance only during the 12 contractual months; remove the
+      // installment entirely from the baseline after the final month.
+      const phone=f.iphoneRateCorrection||null;
+      const phoneAdjustment=phone&&month>=phone.startMonth?
+        (month<=phone.endMonth?
+          round(Number(phone.actualMonthly)-Number(phone.baselineMonthly)):
+          -Number(phone.baselineMonthly)):0;
+      const ordinary=round(Number(f.monthlyBase||0)+
+        Number((f.extraExpenses||{})[month]||0)+recurringTotal+phoneAdjustment);
       const bills=byCycle(month);
       const due=round(bills.reduce((a,x)=>a+x.amount,0));
       const free=Number(f.reservePerMonth||0);
@@ -155,7 +164,7 @@ const FinanceWedding=(()=>{
       fund=round(fund+available-due);
       emergencyFund=round(emergencyFund+automatic.emergency);
       return{month,income,observed,ordinary,bills,due,free,reserved,automatic,
-        recurring,recurringTotal,available,fund,emergencyFund,payday};
+        recurring,recurringTotal,phoneAdjustment,available,fund,emergencyFund,payday};
     });
   }
   const button=(title,action,extra='')=>'<button type="button" data-wedding-action="'+esc(action)+'" class="'+extra+'">'+esc(title)+'</button>';
@@ -315,6 +324,9 @@ const FinanceWedding=(()=>{
           (r.observed?'registrate':'stimate')+'</span><strong>'+money(r.income)+'</strong></div>'+
         '<div class="wedding-inline"><span>Spese ordinarie'+
           (r.recurringTotal?' (incl. sedute)':'')+'</span><strong>−'+money(r.ordinary)+'</strong></div>'+
+        (r.phoneAdjustment?'<p class="wedding-muted">Adeguamento Compass/iPhone '+
+          (r.phoneAdjustment>0?'+':'')+money(r.phoneAdjustment)+
+          ' rispetto al vecchio budget mensile.</p>':'')+
         '<div class="wedding-inline"><span>Fornitori matrimonio</span><strong>−'+
           money(r.due)+'</strong></div>'+
         '<div class="wedding-inline"><span>Quota riservata</span><strong>−'+
