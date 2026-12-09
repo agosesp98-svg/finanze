@@ -50,12 +50,9 @@ function calc(s,amount,sourceId,spendingId,at=new Date()){
  const budget=round(budgets.reduce((n,x)=>n+Math.max(0,FinanceEngine.budgetTarget(x)-Number(x.spent||0)),0));
  // Only new funding gaps require allocating this paycheck.
  const available=round(Math.max(0,amount));
- const unfundedBills=round([...byAccount.values()].reduce((sum,x)=>{
-  const account=accounts.find(a=>Number(a.id)===Number(x.id));
-  return sum+Math.max(0,Number(x.amount||0)-Number(account?.balance||0));
- },0));
- const spendingBills=Number(byAccount.get(Number(spending?.id))?.amount||0);
- const existingSpending=spending?Math.max(0,Number(spending.balance||0)-spendingBills):0;
+ const pooled=round(accounts.filter(a=>!a.protected).reduce((sum,a)=>sum+Number(a.balance||0),0));
+ const unfundedBills=round(Math.max(0,datedTotal-pooled));
+ const existingSpending=Math.max(0,pooled-datedTotal);
  const unfundedBudget=round(Math.max(0,budget-existingSpending));
  const bills=round(Math.min(available,unfundedBills));
  const life=round(Math.min(Math.max(0,available-bills),unfundedBudget));
@@ -103,9 +100,7 @@ function renderInstructions(plan){
  const dueDetails=plan.dueItems.map(x=>'<li><span>'+esc(x.name)+' · '+esc(duePretty(x.date))+(x.estimated?' · stimata':'')+'</span><strong>'+money(x.amount)+'</strong></li>').join('');
  const loanAudit=plan.audit.map(l=>'<li><span>'+esc(l.name)+'<small class="salary-guide-reason">'+esc(l.status)+(l.next?' · prossima '+esc(duePretty(l.next)):'')+'</small></span><strong>'+((l.covered&&l.monthly>0)?money(l.monthly):'—')+'</strong></li>').join('');
  const missingLoans=plan.audit.filter(l=>!l.covered&&!l.status.startsWith('Prossima scadenza dopo'));
- const transfer=plan.spending&&plan.spending.id!==plan.source.id&&plan.life>0
-  ?'<li><span>Sposta su '+esc(plan.spending.name)+' per le spese quotidiane</span><strong>'+money(plan.life)+'</strong></li>'
-  :'<li><span>Tieni per le spese quotidiane su '+esc(plan.spending?.name||plan.source.name)+'</span><strong>'+money(plan.life)+'</strong></li>';
+ const transfer='<li><span>Budget quotidiano da coprire (tutti i portafogli)</span><strong>'+money(plan.life)+'</strong></li>';
  host.innerHTML='<div class="salary-guide-status" role="status">Ripartizione indicativa dello stipendio di '+money(plan.available)+'.</div>'+
   '<p class="salary-guide-note">Periodo verificato: '+esc(duePretty(plan.start))+' → '+esc(duePretty(plan.end))+' (escluso il giorno finale). Sono conteggiate solo le uscite non segnate come pagate.</p>'+
   '<ul class="salary-guide-steps">'+
@@ -135,7 +130,7 @@ async function render(){
  const select=(id,list,preferred)=>{const el=$(id),old=el.value;el.replaceChildren();for(const a of list){const option=document.createElement('option');option.value=String(a.id);option.textContent=a.name;el.appendChild(option)}if(list.some(a=>String(a.id)===old))el.value=old;else if(preferred&&list.some(a=>String(a.id)===String(preferred)))el.value=String(preferred)};
  select('salaryGuideAccount',accounts,setting(s.settings,'primaryAccountId',accounts[0]?.id));
  const daily=accounts.find(x=>/postepay|poste pay|prepagat/i.test(x.name+' '+(x.kind||'')));
- select('salaryGuideSpend',accounts,daily?.id||accounts[0]?.id);
+
  const amount=$('salaryGuideAmount');if(!amount.value&&salary>0)amount.value=String(salary);
  $('salaryGuideSubmit').disabled=!accounts.length;
  $('salaryGuideEmpty').hidden=!!accounts.length;
@@ -145,15 +140,14 @@ async function render(){
   const eventSource=accounts.find(a=>Number(a.id)===Number(newest.accountId));
   if(eventSource){select('salaryGuideAccount',accounts,eventSource.id);$('salaryGuideAccount').value=String(eventSource.id)}
   // A past salary should not trigger a new transfer proposal.
-  const priorSpending=setting(s.settings,'salaryGuideSpendingAccount',daily?.id||newest.accountId);
-  if(accounts.some(a=>String(a.id)===String(priorSpending)))$('salaryGuideSpend').value=String(priorSpending);
+
 
  }
 }
 async function submit(e){
  e.preventDefault();if(busy)return;
  const feedback=$('salaryGuideFeedback'),btn=$('salaryGuideSubmit');
- const value=Number($('salaryGuideAmount').value),sourceId=Number($('salaryGuideAccount').value),spendingId=Number($('salaryGuideSpend').value);
+ const value=Number($('salaryGuideAmount').value),sourceId=Number($('salaryGuideAccount').value),spendingId=sourceId;
  if(!Number.isFinite(value)||value<=0){feedback.textContent='Inserisci un importo positivo.';return}
  busy=true;btn.disabled=true;feedback.textContent='Verifica del piano in corso…';
  try{
@@ -162,9 +156,9 @@ async function submit(e){
   // Explicit check prevents duplicate salary credits; user may still record a correction manually.
   const duplicate=s.movements.some(m=>m.type==='income'&&m.salaryGuide===true&&m.date===today());
   if(duplicate)throw Error('Hai già registrato uno stipendio oggi con questa funzione. Controlla Movimenti per evitare duplicati.');
-  if(!window.confirm('Registrare '+money(value)+' come stipendio ricevuto su '+plan.source.name+'? Il saldo verrà aumentato. I trasferimenti suggeriti non saranno eseguiti.')){feedback.textContent='Registrazione annullata: nessun dato modificato.';return}
+  if(!window.confirm('Registrare '+money(value)+' come stipendio ricevuto su '+plan.source.name+'? Il saldo verrà aumentato. Nessun trasferimento automatico verrà eseguito.')){feedback.textContent='Registrazione annullata: nessun dato modificato.';return}
   feedback.textContent='Registrazione dello stipendio…';
-  await FinanceDB.recordSalary(value,plan.source.id,spendingId,today());
+  await FinanceDB.recordSalary(value,plan.source.id,undefined,today());
   feedback.textContent='Stipendio registrato. Piano operativo pronto.';
   // Keep this plan visible and refresh the actual balances.
   renderInstructions(plan);
@@ -181,6 +175,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  });
  $('salaryGuideForm').addEventListener('submit',submit);
 
+ document.addEventListener('finanze:finance-changed',()=>render().catch(console.error));
  render().catch(e=>{$('salaryGuideFeedback').textContent='Impossibile preparare il piano: '+e.message});
 });
 })();
