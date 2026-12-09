@@ -48,6 +48,7 @@ const context={
   structuredClone,console
 };
 vm.createContext(context);
+vm.runInContext(fs.readFileSync('engine.js','utf8'),context);
 vm.runInContext(fs.readFileSync('wedding.js','utf8'),context);
 const wedding=vm.runInContext('FinanceWedding',context);
 
@@ -116,6 +117,14 @@ async function main(){
   assert.equal(root.innerHTML.includes('Previsioni'),true);
   assert.equal(root.innerHTML.includes('Pagamenti'),true);
   assert.equal(root.innerHTML.includes('Simulatore</button>'),false);
+  const liveProject={date:'2027-01-26',safetyBuffer:100,savingsAccountId:3,forecast:{monthlyBase:0,reservePerMonth:0,incomes:{'2026-12':1000,'2027-01':1000}},suppliers:[{status:'agreed',installments:[{plannedMy:300,paidByMe:0,due:'2027-01-20'},{plannedMy:100,paidByMe:0,due:'2027-02-01'}]}]};
+  const snap={accounts:[{id:1,balance:100},{id:2,balance:50,kind:'Contanti'},{id:3,balance:200,protected:true},{id:4,balance:999,protected:true},{id:5,balance:999,archived:true}],settings:[{key:'salaryDay',value:10}],budgets:[],liabilities:[],commitments:[{id:1,name:'Bill',amount:100,dueDate:'2026-12-15',active:true}],movements:[]};
+  const live=wedding.savingsCapacity(liveProject,snap,new Date(2026,11,10,12));
+  assert.equal(live.maximum,2250);assert.equal(live.beforeTotal,300);assert.equal(live.afterSafety,1850);assert.equal(live.allAfter,1850);
+  const received=wedding.savingsCapacity(liveProject,{...snap,accounts:[{id:1,balance:1100},...snap.accounts.slice(1)],movements:[{type:'income',date:'2026-12-10',amount:1000,category:'Stipendio'}]},new Date(2026,11,10,12));
+  assert.equal(received.maximum,live.maximum,'Salary recorded once, never counted again');
+  const extra=wedding.savingsCapacity(liveProject,{...snap,commitments:[...snap.commitments,{id:2,name:'Extra',amount:150,dueDate:'2027-01-20',active:true}]},new Date(2026,11,10,12));
+  assert.equal(extra.maximum,2100,'New scheduled costs lower the maximum');
   console.log('Wedding plan validation, due cycles and no-phantom-savings forecast: OK');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
