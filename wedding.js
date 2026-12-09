@@ -527,6 +527,7 @@ const FinanceWedding=(()=>{
         f.paydayOverrides[month]={...(f.paydayOverrides[month]||{}),
           expectedBy:next,status:'estimated'};
         await FinanceDB.put('settings',{key:'nextSalaryDate',value:next});
+        await FinanceDB.put('settings',{key:'salaryDelayedTo',value:next});
         await persist('Data indicativa aggiornata. Nessun incasso registrato.');
         $('#weddingDialog').close();
       }catch(err){
