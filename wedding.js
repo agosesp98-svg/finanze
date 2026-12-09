@@ -23,7 +23,7 @@ const FinanceWedding=(()=>{
   const cycleOf=inst=>inst.due?(Number(inst.due.slice(8))<10?monthBefore(inst.due.slice(0,7)):inst.due.slice(0,7)):
     (inst.planningMonth||inst.dueMonth||null);
   const remains=inst=>inst.historical?0:Math.max(0,round(Number(inst.plannedMy||0)-Number(inst.paidByMe||0)));
-  let project=null,accounts=[],movements=[],selectedTab='overview',initializing=false;
+  let project=null,accounts=[],movements=[],commitments=[],selectedTab='overview',initializing=false;
 
   function validate(payload){
     if(payload?.kind!=='finanze-wedding-plan'||payload.version!==1||!payload.project||
@@ -63,9 +63,11 @@ const FinanceWedding=(()=>{
 
   async function reload(){
     const results=await Promise.all([
-      FinanceDB.get(STORE,PROJECT_ID),FinanceDB.getAll('accounts'),FinanceDB.getAll('movements')
+      FinanceDB.get(STORE,PROJECT_ID),FinanceDB.getAll('accounts'),
+      FinanceDB.getAll('movements'),FinanceDB.getAll('commitments')
     ]);
-    project=results[0]||null;accounts=results[1]||[];movements=results[2]||[];
+    project=results[0]||null;accounts=results[1]||[];
+    movements=results[2]||[];commitments=results[3]||[];
   }
   async function persist(message){
     await FinanceDB.put(STORE,project);
@@ -138,9 +140,19 @@ const FinanceWedding=(()=>{
       const observed=received.length>0;
       const income=round(observed?received.reduce((a,m)=>a+Number(m.amount||0),0):
         Number(f.incomes[month]||0));
+      const payday=(f.paydayOverrides||{})[month]||null;
       const recurring=recurringForCycle(month);
       const recurringTotal=round(recurring.reduce((a,x)=>a+x.amount,0));
-      const ordinary=round(Number(f.monthlyBase||0)+Number((f.extraExpenses||{})[month]||0)+recurringTotal);
+      // The old baseline already contained the device installment. Add
+      // insurance only during the 12 contractual months; remove the
+      // installment entirely from the baseline after the final month.
+      const phone=f.iphoneRateCorrection||null;
+      const phoneAdjustment=phone&&month>=phone.startMonth?
+        (month<=phone.endMonth?
+          round(Number(phone.actualMonthly)-Number(phone.baselineMonthly)):
+          -Number(phone.baselineMonthly)):0;
+      const ordinary=round(Number(f.monthlyBase||0)+
+        Number((f.extraExpenses||{})[month]||0)+recurringTotal+phoneAdjustment);
       const bills=byCycle(month);
       const due=round(bills.reduce((a,x)=>a+x.amount,0));
       const free=Number(f.reservePerMonth||0);
@@ -152,7 +164,7 @@ const FinanceWedding=(()=>{
       fund=round(fund+available-due);
       emergencyFund=round(emergencyFund+automatic.emergency);
       return{month,income,observed,ordinary,bills,due,free,reserved,automatic,
-        recurring,recurringTotal,available,fund,emergencyFund};
+        recurring,recurringTotal,phoneAdjustment,available,fund,emergencyFund,payday};
     });
   }
   const button=(title,action,extra='')=>'<button type="button" data-wedding-action="'+esc(action)+'" class="'+extra+'">'+esc(title)+'</button>';
@@ -170,53 +182,93 @@ const FinanceWedding=(()=>{
     return '<div class="wedding-stat"><small>'+esc(label)+'</small><strong>'+money(value)+'</strong>'+
       (extra?'<span>'+esc(extra)+'</span>':'')+'</div>';
   }
+
+  function upcomingBeforePayday(month,expectedBy){
+    // Show immediate commitments without counting an old duplicate linked
+    // to the same loan on the same day. This is NOT a spendable-cash figure.
+    const from=month+'-10',dedup=new Map();
+    for(const c of commitments){
+      if(c.archived||c.active===false||c.paidDate||!c.dueDate||
+        c.dueDate<from||c.dueDate>expectedBy)continue;
+      const key=c.liabilityId?'loan:'+c.liabilityId+':'+c.dueDate:
+        'bill:'+String(c.name||'').trim().toLowerCase()+':'+c.dueDate;
+      const previous=dedup.get(key);
+      if(!previous||Number(c.amount||0)>Number(previous.amount||0))dedup.set(key,c);
+    }
+    const items=[...dedup.values()].sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+    return{items,total:round(items.reduce((a,x)=>a+Number(x.amount||0),0)),
+      estimated:items.some(x=>x.estimated)};
+  }
+  function paydayNotice(){
+    const f=project.forecast||{},month='2026-12';
+    const override=f.paydayOverrides?.[month];
+    if(!override?.expectedBy)return'';
+    const row=forecast().find(x=>x.month===month);
+    const before=upcomingBeforePayday(month,override.expectedBy);
+    const earlier=round(before.items.filter(x=>x.dueDate<override.expectedBy)
+      .reduce((a,x)=>a+Number(x.amount||0),0));
+    const onDay=round(before.total-earlier);
+    return '<div class="wedding-panel wedding-payday-panel">'+
+      '<div class="wedding-panel-top"><h3>Dicembre: accredito entro il '+
+      esc(fmtDate(override.expectedBy))+'</h3>'+
+      '<button class="wedding-text-action" type="button" data-wedding-payday="'+month+
+      '">Modifica</button></div>'+
+      '<p>Stipendio'+(override.includes13th?' + tredicesima':'')+
+      ' attesi, non ancora garantiti. La previsione di '+money(row?.income||0)+
+      ' non è denaro già disponibile.</p>'+
+      (before.items.length?
+      '<div class="wedding-inline"><span>Prima dell’accredito previsto'+
+        '<small>Dal 10 al giorno precedente</small></span><strong>'+money(earlier)+'</strong></div>'+
+      '<div class="wedding-inline"><span>Il giorno previsto dell’accredito'+
+        '<small>Addebiti che possono precedere lo stipendio</small></span><strong>'+
+        money(onDay)+'</strong></div>'+
+      '<details class="wedding-subdetails"><summary>Vedi '+before.items.length+
+      ' scadenze ('+money(before.total)+')</summary>'+
+      before.items.map(c=>'<div class="wedding-inline"><span>'+esc(c.name)+
+        '<small>'+esc(fmtDate(c.dueDate))+(c.estimated?' · stima':'')+
+        '</small></span><strong>'+money(c.amount)+'</strong></div>').join('')+
+      '</details>':'')+
+      '<p class="wedding-muted">Se accredito e addebiti avvengono il 15, '+
+      'l’ordine dei movimenti non è garantito. Controlla la liquidità reale prima delle scadenze.</p></div>';
+  }
   function overview(){
-    const x=summary(),f=forecast(),last=f.find(r=>r.month==='2028-04');
-    const automated=project.automatedSavings,monthSplit=automaticForCycle('2026-12');
-    const upcoming=x.all.filter(i=>remains(i)>.001&&i.supplier.status!=='estimate')
-      .sort((a,b)=>String(a.due||a.dueMonth||'9999').localeCompare(String(b.due||b.dueMonth||'9999')));
+    const x=summary(),rows=forecast(),last=rows.find(r=>r.month==='2028-04');
+    const upcoming=x.all.filter(i=>remains(i)>.001&&i.supplier.status==='agreed')
+      .sort((a,b)=>String(a.due||a.dueMonth||a.planningMonth||'9999')
+        .localeCompare(String(b.due||b.dueMonth||b.planningMonth||'9999')));
     const gap=Math.max(0,round(x.remaining+Number(project.safetyBuffer||0)-x.cashFund));
-    const coverage=last?last.fund-x.all.filter(i=>remains(i)>.001&&
-      !cycleOf(i)).reduce((a,i)=>a+remains(i),0):null;
-    return '<div class="wedding-hero"><div class="wedding-eyebrow">IL TUO PIANO · '+esc(fmtDate(project.date))+'</div>'+
-      '<h2>'+esc(project.name||'Matrimonio')+'</h2><p>Il ricevimento regalato e le spese personali del partner sono esclusi.</p>'+
-      '<div class="wedding-stats">'+card('Pagamenti futuri previsti',x.remaining,'Importi effettivi da finanziare')+
-      card('Fondo reale collegato',x.cashFund,x.cashFundName||'Nessun conto dedicato')+
-      card('Già pagato da te',x.paid,
-        x.paidExcluded?'Di cui '+money(x.paidExcluded)+' fuori budget':'Acconti e pagamenti già sostenuti')+
-      card('Obiettivo residuo con riserva',gap,'Riserva '+money(project.safetyBuffer||0))+'</div>'+
-      '<div class="wedding-progress"><span>Pagamenti sui costi ancora previsti</span><b>'+
-      Math.round(x.paidPlan/(x.paidPlan+x.remaining||1)*100)+'%</b><div><i style="width:'+
-      Math.min(100,100*x.paidPlan/(x.paidPlan+x.remaining||1))+'%"></i></div></div></div>'+
-      '<div class="wedding-panel"><h3>La prossima scadenza</h3>'+
-      (upcoming.length?'<div class="wedding-inline"><span><b>'+esc(upcoming[0].supplier.name)+'</b>'+
-        '<small>'+esc(upcoming[0].due?fmtDate(upcoming[0].due):
-          fmtMonth(upcoming[0].dueMonth||upcoming[0].planningMonth||'2028-05')+' · giorno da confermare')+
+    const auto=project.automatedSavings,share=automaticForCycle('2026-12');
+    return '<div class="wedding-hero">'+
+      '<div class="wedding-eyebrow">'+esc(fmtDate(project.date))+' · il tuo budget</div>'+
+      '<div class="wedding-stats">'+
+      card('Ancora da finanziare',x.remaining,'Accordi e stime della tua quota')+
+      card('Già versato',x.paid,'Acconti e contributi storici')+
+      '</div></div>'+
+      paydayNotice()+
+      '<div class="wedding-panel"><h3>Prossimo pagamento del matrimonio</h3>'+
+      (upcoming.length?'<div class="wedding-inline"><span><b>'+
+        esc(upcoming[0].supplier.name)+'</b><small>'+
+        esc(upcoming[0].due?fmtDate(upcoming[0].due):
+          fmtMonth(upcoming[0].dueMonth||upcoming[0].planningMonth)+' · data da confermare')+
         '</small></span><strong>'+money(remains(upcoming[0]))+'</strong></div>':
-        '<p class="wedding-muted">Nessun acconto confermato da pagare.</p>')+
-      '</div>'+(automated?'<div class="wedding-panel"><h3>'+esc(automated.label||'Salvadanai')+
-        ' · ripartizione provvisoria</h3><div class="wedding-inline"><span>Versamento automatico ogni '+
-        Number(automated.dayOfMonth||17)+' del mese</span><strong>'+money(monthSplit.total)+'</strong></div>'+
-        automated.buckets.map(b=>'<div class="wedding-inline"><span>'+esc(b.label)+
-          '</span><strong>'+money(monthSplit.total*Number(b.share||0))+'</strong></div>').join('')+
-        '<p class="wedding-muted">Arrotondamenti ripartiti allo stesso modo, ma esclusi dalle stime finché '+
-        'non conosciamo i versamenti effettivi. Nessun trasferimento simulato modifica i conti.</p></div>':'')+
-      '<div class="wedding-panel"><h3>Quanto mettere da parte</h3>'+
-      '<p>Il fondo reale corrisponde soltanto al saldo di un conto di risparmio dedicato. '+
-      'Gli accantonamenti previsti non vengono aggiunti automaticamente alla liquidità reale.</p>'+
-      '<div class="wedding-inline"><span>Da accumulare, inclusa riserva</span><strong>'+
-        money(gap)+'</strong></div>'+
-      (last?'<div class="wedding-inline"><span>Fondo teorico accumulato entro il 9 maggio 2028</span><strong class="'+
-        (coverage<0?'wedding-negative':'')+'">'+money(last.fund)+'</strong></div>':'')+
-      '<p class="wedding-muted">Le previsioni dipendono da stipendio, rate, spese e date ipotizzate. '+
-      'Non certificano la liquidità futura.</p></div>'+
-      (x.paidExcluded>.01?'<div class="wedding-notice">Hai già sostenuto '+money(x.paidExcluded)+
-        ' per spese storiche escluse dal budget futuro. Non vengono sottratte dai prossimi pagamenti.</div>':'')+
-      (x.overAdvance>.01?'<div class="wedding-notice">Hai anticipato '+money(x.overAdvance)+
-        ' oltre la tua quota sui pagamenti condivisi. Eventuali compensazioni non sono considerate incassate.</div>':'')+
-      '<div class="wedding-panel"><h3>Attenzioni prima del matrimonio</h3>'+
-      '<p>I preventivi non confermati hanno mesi di pianificazione provvisori, non scadenze contrattuali. '+
-      'Verifica SIAE, oneri del rito, pasti fornitori ed eventuali extra. Le fedi sono considerate un regalo previsto.</p></div>';
+        '<p class="wedding-muted">Nessun pagamento concordato ancora aperto.</p>')+
+      '</div>'+
+      (auto?'<div class="wedding-panel"><div class="wedding-panel-top"><h3>Risparmio automatico</h3>'+
+        '<span class="wedding-mini-kpi">'+money(share.total)+'/mese</span></div>'+
+        '<p>'+esc(auto.buckets.find(b=>b.purpose==='wedding')?.label||'Matrimonio')+
+        ' '+money(share.wedding)+' · '+
+        esc(auto.buckets.find(b=>b.purpose==='emergency')?.label||'Emergenze')+
+        ' '+money(share.emergency)+
+        '. Ripartizione provvisoria, senza trasferimenti simulati.</p></div>':'')+
+      '<details class="wedding-more"><summary>Come leggere i numeri</summary>'+
+        '<div class="wedding-inline"><span>Importo da coprire con riserva</span><strong>'+
+          money(gap)+'</strong></div>'+
+        '<div class="wedding-inline"><span>Fondo reale collegato</span><strong>'+
+          (x.cashFundName?money(x.cashFund):'Non collegato')+'</strong></div>'+
+        (last?'<div class="wedding-inline"><span>Proiezione teorica ad aprile 2028</span>'+
+          '<strong>'+money(last.fund)+'</strong></div>':'')+
+        '<p class="wedding-muted">Le proiezioni non sono saldi bancari. I costi non confermati '+
+        'restano stime, e le spese già pagate non vengono aggiunte di nuovo.</p></details>';
   }
   function suppliers(){
     const list=[...project.suppliers].sort((a,b)=>{
@@ -256,43 +308,46 @@ const FinanceWedding=(()=>{
         '</div></details>';
       }).join('');
   }
+
   function months(){
     const rows=forecast(),unknown=summary().all.filter(i=>remains(i)>.001&&!cycleOf(i));
-    return '<div class="wedding-section-head"><h2>Il piano mese per mese</h2>'+
-      '<p>Cicli dal 10 al 9. “Fondo previsto” è una simulazione, non un saldo reale. '+
-      'I mesi stimati si possono modificare dal dettaglio del fornitore.</p></div>'+
-      (unknown.length?'<div class="wedding-notice">Da calendarizzare: '+
-        money(unknown.reduce((a,i)=>a+remains(i),0))+
-        '. Queste spese non sono ancora attribuite a un mese.</div>':'')+
-      rows.map(r=>'<details class="wedding-cycle"><summary><span><b>'+fmtMonth(r.month)+
-        '</b><small>Entrate '+money(r.income)+' · Spese '+money(r.ordinary)+
-        '</small></span><span><strong class="'+(r.fund<0?'wedding-negative':'')+'">'+money(r.fund)+'</strong>'+
-        '<small>fondo previsto</small></span></summary><div class="wedding-cycle-content">'+
-        '<div class="wedding-inline"><span>'+(r.observed?'Entrate stipendio registrate':'Stipendio / mensilità aggiuntive previsti')+'</span><b>'+
-          money(r.income)+'</b></div>'+
-        '<div class="wedding-inline"><span>Spese mensili e una tantum</span><b>−'+money(r.ordinary)+'</b></div>'+
-        r.recurring.map(x=>'<p class="wedding-muted">Di cui '+esc(x.label)+': '+x.count+
-          ' × '+money(x.amount/x.count)+' = '+money(x.amount)+' (date indicative)</p>').join('')+
-        '<div class="wedding-inline"><span>'+(r.automatic.total?'Margine riservato, inclusi salvadanai':'Margine personale non accantonato')+
-        '</span><b>−'+money(r.reserved)+'</b></div>'+
-        (r.automatic.total?'<div class="wedding-inline"><span>Quota automatica destinata al matrimonio</span><b>+'+
-          money(r.automatic.wedding)+'</b></div><p class="wedding-muted">Quota emergenze: '+
-          money(r.automatic.emergency)+' · Fondo emergenze teorico cumulato: '+
-          money(r.emergencyFund)+'. Gli arrotondamenti non sono stimati.</p>':'')+
-        (r.bills.length?r.bills.map(x=>'<div class="wedding-inline"><span>'+
-          esc(x.supplier)+(x.provisional?' <small>(data ipotizzata)</small>':'')+
-          '</span><b>−'+money(x.amount)+'</b></div>').join(''):
-          '<p class="wedding-muted">Nessun fornitore attribuito a questo ciclo.</p>')+
-        '<div class="wedding-inline wedding-total"><span>Variazione prevista del fondo</span><strong>'+
-          money(round(r.available-r.due))+'</strong></div>'+
-        '<div class="wedding-inline"><span>Fondo teorico a fine ciclo</span><strong class="'+
-          (r.fund<0?'wedding-negative':'')+'">'+money(r.fund)+'</strong></div>'+
+    return '<div class="wedding-section-head"><h2>Previsioni</h2>'+
+      '<p>Ogni ciclo va dal 10 al 9. Gli importi sono simulazioni, non denaro già incassato. '+
+      'A dicembre 2026 la data attesa di accredito è diversa dal normale giorno 10.</p></div>'+
+      (unknown.length?'<p class="wedding-muted">Spese ancora senza mese: '+
+        money(unknown.reduce((a,x)=>a+remains(x),0))+'</p>':'')+
+      rows.map(r=>'<details class="wedding-cycle"><summary><span><b>'+
+        fmtMonth(r.month)+'</b><small>'+money(r.income)+
+        ' entrate previste</small></span><span><strong class="'+
+        (r.fund<0?'wedding-negative':'')+'">'+money(r.fund)+'</strong>'+
+        '<small>saldo teorico cumulato</small></span></summary>'+
+        '<div class="wedding-cycle-content">'+
+        (r.payday?.expectedBy?'<p class="wedding-muted">Accredito previsto entro il '+
+          fmtDate(r.payday.expectedBy)+(r.payday.includes13th?' · tredicesima prevista':'')+
+          '. Nessuna disponibilità anticipata.</p>':'')+
+        '<div class="wedding-inline"><span>Entrate '+
+          (r.observed?'registrate':'stimate')+'</span><strong>'+money(r.income)+'</strong></div>'+
+        '<div class="wedding-inline"><span>Spese ordinarie'+
+          (r.recurringTotal?' (incl. sedute)':'')+'</span><strong>−'+money(r.ordinary)+'</strong></div>'+
+        (r.phoneAdjustment?'<p class="wedding-muted">Adeguamento Compass/iPhone '+
+          (r.phoneAdjustment>0?'+':'')+money(r.phoneAdjustment)+
+          ' rispetto al vecchio budget mensile.</p>':'')+
+        '<div class="wedding-inline"><span>Fornitori matrimonio</span><strong>−'+
+          money(r.due)+'</strong></div>'+
+        '<div class="wedding-inline"><span>Quota riservata</span><strong>−'+
+          money(r.reserved)+'</strong></div>'+
+        (r.automatic.wedding?'<div class="wedding-inline"><span>Di cui al matrimonio</span>'+
+          '<strong>+'+money(r.automatic.wedding)+'</strong></div>':'')+
+        (r.bills.length?'<details class="wedding-subdetails"><summary>Dettaglio fornitori ('+
+          r.bills.length+')</summary>'+
+          r.bills.map(x=>'<div class="wedding-inline"><span>'+esc(x.supplier)+
+            (x.provisional?' · stima':'')+'</span><strong>'+money(x.amount)+'</strong></div>')
+            .join('')+'</details>':'')+
         '<button type="button" class="wedding-text-action" data-wedding-income="'+
-          esc(r.month)+'">Modifica entrata prevista</button></div></details>').join('')+
-      '<p class="wedding-muted wedding-bottom-note">La previsione si basa sulle entrate importate dal tuo piano privato. '+
-      'Le mensilità aggiuntive non sono garantite e le imposte effettive possono differire. '+
-      'La spesa di un fornitore è sottratta una sola volta: quando viene pagata, il fondo previsto si aggiorna. '+
-      'Le quote nei salvadanai sono già comprese nel margine riservato.</p>';
+          esc(r.month)+'">Modifica entrata prevista</button>'+
+        '</div></details>').join('')+
+      '<details class="wedding-more wedding-advanced"><summary>Impostazioni e dati</summary>'+
+        settings()+'</details>';
   }
   function settings(){
     const f=project.forecast,active=accounts.filter(a=>a.protected&&!a.archived);
@@ -338,12 +393,13 @@ const FinanceWedding=(()=>{
   function render(){
     if(!ROOT())return;
     if(!project){drawEmpty();return}
-    const tabs=[['overview','Panoramica'],['months','Mesi'],['suppliers','Fornitori'],['settings','Simulatore']];
+    const tabs=[['overview','Riepilogo'],['suppliers','Pagamenti'],['months','Previsioni']];
+    if(selectedTab==='settings')selectedTab='months';
     ROOT().innerHTML='<div id="weddingStatus" class="wedding-message" hidden></div>'+
       '<div class="wedding-tabbar">'+tabs.map(t=>'<button type="button" data-wedding-tab="'+t[0]+
         '" class="'+(t[0]===selectedTab?'active':'')+'">'+t[1]+'</button>').join('')+'</div>'+
-      (selectedTab==='overview'?overview():selectedTab==='months'?months():
-       selectedTab==='suppliers'?suppliers():settings());
+      (selectedTab==='overview'?overview():
+       selectedTab==='suppliers'?suppliers():months());
   }
   function dialog(title,html){
     const element=$('#weddingDialog');if(!element)return null;
@@ -451,6 +507,35 @@ const FinanceWedding=(()=>{
       await persist();$('#weddingDialog').close();
     };
   }
+  function editPayday(month){
+    const value=project.forecast?.paydayOverrides?.[month]?.expectedBy||month+'-15';
+    dialog('Accredito previsto · '+fmtMonth(month),
+      '<form id="weddingPaydayForm" class="wedding-settings">'+
+      '<label>Data entro cui è atteso lo stipendio'+
+      '<input type="date" name="date" min="'+month+'-10" value="'+esc(value)+'" required></label>'+
+      '<p class="wedding-muted">È una data indicativa, non un incasso registrato. '+
+      'Il normale giorno di stipendio resta il 10 negli altri mesi.</p>'+
+      '<p class="wedding-form-error" role="alert"></p>'+
+      '<button class="primary-button">Aggiorna previsione</button></form>');
+    $('#weddingPaydayForm').onsubmit=async e=>{
+      e.preventDefault();
+      const next=e.currentTarget.elements.date.value;
+      if(!dateOK(next)||next.slice(0,7)!==month||Number(next.slice(8))<10)return;
+      try{
+        const f=project.forecast;
+        f.paydayOverrides=f.paydayOverrides||{};
+        f.paydayOverrides[month]={...(f.paydayOverrides[month]||{}),
+          expectedBy:next,status:'estimated'};
+        await FinanceDB.put('settings',{key:'nextSalaryDate',value:next});
+        await FinanceDB.put('settings',{key:'salaryDelayedTo',value:next});
+        await persist('Data indicativa aggiornata. Nessun incasso registrato.');
+        $('#weddingDialog').close();
+      }catch(err){
+        $('.wedding-form-error',$('#weddingDialog')).textContent=
+          err.message||'Errore di salvataggio.';
+      }
+    };
+  }
   function editIncome(month){
     const current=Number(project.forecast.incomes[month]||0);
     dialog('Entrata prevista · '+fmtMonth(month),
@@ -502,6 +587,8 @@ const FinanceWedding=(()=>{
       if(edit){openEstimate(edit.dataset.weddingEdit);return}
       const income=e.target.closest('[data-wedding-income]');
       if(income){editIncome(income.dataset.weddingIncome);return}
+      const payday=e.target.closest('[data-wedding-payday]');
+      if(payday){editPayday(payday.dataset.weddingPayday);return}
       if(e.target.closest('[data-wedding-close]'))$('#weddingDialog')?.close();
       if(e.target.closest('[data-view="wedding"]'))reload().then(render).catch(console.error);
     });

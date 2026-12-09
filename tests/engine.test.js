@@ -350,6 +350,21 @@ async function main(){
       'una rata già pagata in anticipo non viene rigenerata');
   }
 
+  {
+    const delayed=[{key:'salaryDay',value:10},
+      {key:'nextSalaryDate',value:'2026-12-15'},
+      {key:'salaryDelayedTo',value:'2026-12-15'}];
+    assert.equal(E.salaryDate(delayed,new Date(2026,11,9,12)),'2026-12-15',
+      'Before the 10th, December salary is expected by the 15th');
+    assert.equal(E.salaryDate(delayed,new Date(2026,11,12,12)),'2026-12-15',
+      'After the 10th, do not jump to January while December salary is unpaid');
+    assert.equal(E.salaryDate(delayed,new Date(2026,11,15,12)),'2026-12-15');
+    assert.equal(E.salaryDate(delayed,new Date(2026,11,16,12)),'2027-01-10',
+      'One-off override expires after the expected date');
+    assert.equal(E.cycleStart(delayed,new Date(2026,11,12,12)),'2026-12-10',
+      'The ordinary salary cycle remains the 10th-to-9th window');
+  }
+
   console.log('Financial engine tests: OK');
 }
 

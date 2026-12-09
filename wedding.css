@@ -3,14 +3,14 @@
 .wedding-page-head{align-items:flex-end}
 .wedding-page-head h1{letter-spacing:-.055em}
 .wedding-page-head p{font-size:14px}
-.wedding-tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0 19px;padding:5px;border:1px solid var(--glass-border);border-radius:17px;background:var(--glass)}
+.wedding-tabbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0 19px;padding:5px;border:1px solid var(--glass-border);border-radius:17px;background:var(--glass)}
 .wedding-tabbar button{border:0;background:transparent;color:var(--secondary);font:inherit;font-size:11px;font-weight:680;white-space:nowrap;padding:11px 2px;border-radius:12px}
 .wedding-tabbar button.active{background:var(--surface-solid);color:var(--text);box-shadow:0 1px 7px rgba(0,0,0,.055)}
 .wedding-eyebrow{font-size:10px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;opacity:.76}
 .wedding-hero{border-radius:23px;padding:23px 19px;background:var(--surface-solid);border:1px solid var(--glass-border);box-shadow:0 8px 35px rgba(31,44,62,.045)}
 .wedding-hero h2{font-size:34px;line-height:1.05;letter-spacing:-.05em;margin:10px 0 4px}
 .wedding-hero p{font-size:13px;color:var(--secondary);line-height:1.55;margin:0}
-.wedding-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:22px 0 13px}
+.wedding-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0 0}
 .wedding-stat{display:flex;flex-direction:column;gap:6px;padding:15px 12px;background:color-mix(in srgb,var(--bg) 82%,transparent);border:1px solid var(--glass-border);border-radius:16px;min-width:0}
 .wedding-stat small{font-size:11px;color:var(--secondary);line-height:1.35}
 .wedding-stat strong{font-size:clamp(18px,5vw,24px);font-weight:760;line-height:1.15;letter-spacing:-.04em;white-space:nowrap}
@@ -79,4 +79,29 @@
  .wedding-stat strong{font-size:18px}
  .wedding-tabbar button{font-size:10px}
 }
+
+/* Three decisions on one screen: remaining cost, cash timing, next payment. */
+.wedding-panel-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wedding-panel-top h3{margin:0}
+.wedding-panel-top .wedding-text-action{min-height:32px;margin:0;white-space:nowrap}
+.wedding-mini-kpi{font-size:13px;font-weight:720;letter-spacing:-.02em;white-space:nowrap}
+.wedding-payday-panel{border-color:color-mix(in srgb,var(--blue) 25%,var(--glass-border))}
+.wedding-payday-panel p{margin:10px 0 0}
+.wedding-more,.wedding-subdetails{margin-top:12px;border:1px solid var(--glass-border);border-radius:16px;background:var(--surface-solid);overflow:hidden}
+.wedding-more>summary,.wedding-subdetails>summary{list-style:none;padding:15px 17px;font-size:13px;cursor:pointer;font-weight:650}
+.wedding-more>summary::-webkit-details-marker,.wedding-subdetails>summary::-webkit-details-marker{display:none}
+.wedding-more>summary::after,.wedding-subdetails>summary::after{content:"＋";float:right;color:var(--secondary)}
+.wedding-more[open]>summary::after,.wedding-subdetails[open]>summary::after{content:"−"}
+.wedding-more>.wedding-inline,.wedding-more>p{margin-left:17px;margin-right:17px}
+.wedding-more>.wedding-inline:last-of-type{padding-bottom:17px}
+.wedding-subdetails{margin:8px 0 0;border-radius:12px;background:transparent}
+.wedding-subdetails>summary{padding:10px 12px;font-size:12px;color:var(--secondary)}
+.wedding-subdetails .wedding-inline{padding:10px 12px}
+.wedding-advanced{margin:18px 0 0}
+.wedding-advanced .wedding-section-head,.wedding-advanced>.wedding-panel{margin:15px}
+.wedding-advanced>.wedding-section-head h2{font-size:18px}
+.wedding-advanced>.wedding-settings{margin:15px}
+.wedding-advanced .wedding-panel{padding:14px}
+.wedding-stat strong{white-space:normal;overflow-wrap:anywhere}
+@media(min-width:660px){.wedding-stats{gap:12px}.wedding-stat{padding:20px}}
 @media(prefers-reduced-motion:reduce){#weddingDialog::backdrop{backdrop-filter:none}}

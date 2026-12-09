@@ -16,8 +16,18 @@ const FinanceEngine=(()=>{
     let d=new Date(now.getFullYear(),now.getMonth(),day,12);
     if(now.getDate()>=day)d=new Date(now.getFullYear(),now.getMonth()+1,day,12);
     const derived=iso(d);
-    // An early manually-entered date cannot shorten the protected payroll cycle.
-    return configured&&configured>=today&&configured>derived?configured:derived;
+    // A one-off delayed payment (e.g. December 15 instead of the usual 10th)
+    // remains the next payday even between the 10th and the actual credit.
+    // It never changes the ordinary monthly payday/cycle on later months.
+    if(configured&&/^\d{4}-\d{2}-\d{2}$/.test(configured)&&configured>=today){
+      const thisMonthBase=iso(new Date(now.getFullYear(),now.getMonth(),day,12));
+      const inCurrentMonth=configured.slice(0,7)===thisMonthBase.slice(0,7);
+      const authorizedLateDay=String(setting(settings,'salaryDelayedTo','')||'')===configured;
+      if(configured>derived||(authorizedLateDay&&now.getDate()>=day&&
+        inCurrentMonth&&configured>=thisMonthBase))
+        return configured;
+    }
+    return derived;
   }
 
   function cycleStart(settings,now=new Date()){

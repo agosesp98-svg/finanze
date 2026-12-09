@@ -26,6 +26,13 @@ const root={innerHTML:''};
 const storage={
   'wedding-main':JSON.parse(JSON.stringify(project))
 };
+storage['wedding-main'].forecast.paydayOverrides={'2026-12':{expectedBy:'2026-12-15',includes13th:true,status:'estimated'}};
+const syntheticCommitments=[
+ {id:11,name:'Trainer demo',amount:20,dueDate:'2026-12-10',estimated:true,active:true},
+ {id:12,name:'Device installment',amount:90,dueDate:'2026-12-15',active:true,liabilityId:99},
+ {id:13,name:'Device installment',amount:95,dueDate:'2026-12-15',active:true,liabilityId:99},
+ {id:14,name:'Car loan',amount:200,dueDate:'2026-12-15',active:true,liabilityId:98}
+];
 const context={
   document:{
     getElementById:id=>id==='weddingRoot'?root:null,
@@ -34,7 +41,7 @@ const context={
   },
   FinanceDB:{
     get:async (_,id)=>storage[id],
-    getAll:async store=>store==='accounts'?[]:[],
+    getAll:async store=>store==='commitments'?syntheticCommitments:[],
     put:async (_,value)=>{storage[value.id]=value}
   },
   Intl,Date,Number,Math,JSON,String,Object,Set,Promise,Error,
@@ -65,6 +72,10 @@ async function main(){
   assert.equal(s.cashFund,0,'Do not invent saving balance from old deposits');
   const rows=wedding.forecast();
   assert.equal(rows[0].month,'2026-12');
+  assert.equal(rows[0].payday.expectedBy,'2026-12-15');
+  assert.equal(root.innerHTML.includes('315,00'),true,
+    'Same-day commitments are highlighted; duplicated loan bill excluded');
+  assert.equal(root.innerHTML.includes('non è denaro già disponibile'),true);
   assert.equal(rows[0].due,150,'A due date before payday 10 goes to previous cycle');
   assert.equal(rows[0].fund,100);
   assert.equal(rows[1].fund,350);
@@ -90,7 +101,21 @@ async function main(){
   assert.equal(planned[0].emergencyFund,50);
   assert.equal(planned[0].fund,80,'Wedding allocation offsets only its half of reserved savings');
   assert.equal(planned[2].emergencyFund,150);
-    assert.equal(root.innerHTML.includes('Panoramica'),true);
+  storage['wedding-main'].forecast.iphoneRateCorrection={
+    baselineMonthly:90,actualMonthly:95,
+    startMonth:'2026-12',endMonth:'2026-12'
+  };
+  const corrected=wedding.forecast();
+  assert.equal(corrected[0].phoneAdjustment,5);
+  assert.equal(corrected[1].phoneAdjustment,-90);
+  assert.equal(corrected[0].ordinary,225,
+    'During payment plan only the insurance difference is added');
+  assert.equal(corrected[1].ordinary,150,
+    'After payoff the old device payment disappears from expenses');
+  assert.equal(root.innerHTML.includes('Riepilogo'),true);
+  assert.equal(root.innerHTML.includes('Previsioni'),true);
+  assert.equal(root.innerHTML.includes('Pagamenti'),true);
+  assert.equal(root.innerHTML.includes('Simulatore</button>'),false);
   console.log('Wedding plan validation, due cycles and no-phantom-savings forecast: OK');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
