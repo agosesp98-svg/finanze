@@ -27,14 +27,14 @@ assert.equal(a.obligationsCount,3);
 money(a.primary.balance,840,'Saldo Banca');
 money(a.primary.reservedDue,307,'Rate Banca');
 money(a.primary.free,533,'Denaro non impegnato Banca');
-money(a.spending.balance,300,'Saldo carta');
-money(a.spending.budgetReserved,300,'Budget sulla carta');
-money(a.spendingAvailable,300,'Budget spendibile');
-money(a.spending.free,0,'Denaro libero fuori budget sulla carta');
-money(a.totalFree,533,'Totale non impegnato');
+money(a.liquid,1140,'Liquidità complessiva');
+money(a.totalBudget,300,'Budget residuo non vincolato');
+money(a.spendingAvailable,833,'Margine complessivo');
+money(a.accounts.find(x=>x.id===20).free,300,'Saldo carta non vincolato');
+money(a.totalFree,833,'Totale non impegnato');
 assert.equal(a.accounts.length,2,'Conti archiviati fuori dai calcoli');
 const calculated=Engine.calculate(snapshot,now);
-money(calculated.spendable,300,'Importo disponibile per spese quotidiane');
+money(calculated.spendable,833,'Importo disponibile per spese quotidiane');
 money(calculated.availability.primary.free,533,'Margine bancario distinto');
 assert.equal(calculated.unbankedSavingsReserve,0,
  'Progresso obiettivi non deve essere sottratto due volte');
@@ -45,15 +45,15 @@ const fundedAnother={...snapshot,accounts:[
 ]};
 const short=Engine.accountAvailability(fundedAnother,now);
 money(short.primary.shortfall,107,'Scoperto addebiti sul conto corretto');
-money(short.spendingAvailable,300,'Il budget già finanziato non deve sparire');
+money(short.spendingAvailable,193,'Margine complessivo dopo copertura di tutti gli addebiti');
 
 const assigned=Engine.accountAvailability({...snapshot,settings:[
  ...settings,{key:'spendingAccountId',value:10}
 ]},now);
 money(assigned.primary.reservedDue,307);
-money(assigned.primary.budgetReserved,300,'Budget attribuito al conto scelto');
-money(assigned.primary.free,233);
-money(assigned.spendingAvailable,300,'Budget sul conto esplicitamente selezionato');
+money(assigned.primary.budgetReserved,0,'Nessun vincolo per conto');
+money(assigned.primary.free,533);
+money(assigned.spendingAvailable,833,'La vecchia scelta non vincola la liquidità');
 
 // A user changing PostePay from "Carta prepagata" to "Conto corrente"
 // must NOT silently move all living budgets onto the ISP salary account.
@@ -77,13 +77,13 @@ const renamedKind=Engine.accountAvailability({
   ],
   settings:[{key:'primaryAccountId',value:6},{key:'salaryDay',value:10}]
 },new Date(2026,10,16,12));
-assert.equal(renamedKind.spendingAccountId,2,'PostePay remains spending account');
+assert.equal(renamedKind.budgetsAssigned,false,'Budget trasversali');
 money(renamedKind.primary.reservedDue,126.17,'Actual outstanding ISP bills');
 money(renamedKind.primary.budgetReserved,0,'No daily budgets incorrectly assigned to ISP');
 money(renamedKind.primary.free,355.63,'Actual free ISP cash');
-money(renamedKind.spending.budgetReserved,410.59,'Daily budgets assigned to PostePay');
-money(renamedKind.spending.shortfall,24,'PostePay-specific budget gap');
-money(renamedKind.spendingAvailable,386.59,'Available spending balance');
+money(renamedKind.totalBudget,410.59,'Budget residuo complessivo');
+money(renamedKind.accounts.find(x=>x.id===2).shortfall,0,'Nessun deficit fittizio sulla carta');
+money(renamedKind.spendingAvailable,742.22,'Margine complessivo');
 
 const prepaidLoan={
  id:18,name:'Rata già saldata',monthly:67,
@@ -110,3 +110,5 @@ assert.equal(Engine.salaryDate([...settings,{key:'nextSalaryDate',value:'2026-11
  '2026-12-10','Una data anticipata non deve accorciare il ciclo');
 
 console.log('Conti, scadenze, budget e saldo realmente libero: OK');
+const cash=Engine.accountAvailability({...snapshot,accounts:[...accounts,{id:40,name:'Contanti',kind:'Contanti',balance:150},{id:50,name:'Risparmio',protected:true,balance:500}]},now);
+money(cash.liquid,1290);money(cash.margin,983);money(cash.spendingAvailable,983);assert.equal(cash.accounts.find(x=>x.id===40).budgetReserved,0);
