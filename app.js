@@ -40,7 +40,13 @@ const FinanceApp=(()=>{
   }
 
   function accountIcon(a){const initials=esc((a.name||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase());return `<span class="account-fallback">${a.protected?'🔒':norm(a.kind).includes('contant')?'€':initials}</span>`}
-  function render(){renderToday();renderMovements();renderPlan();renderGoals()}
+  let renderedDay='',dayRefreshRunning=false;
+  function render(){renderToday();renderMovements();renderPlan();renderGoals();renderedDay=today()}
+  async function checkDayChange(){
+    if(document.hidden||!renderedDay||renderedDay===today()||dayRefreshRunning)return;
+    dayRefreshRunning=true;
+    try{await refresh()}catch(err){console.error('Aggiornamento ciclo non riuscito',err)}finally{dayRefreshRunning=false}
+  }
 
   function renderToday(){
     const now=new Date(),availability=FinanceEngine.accountAvailability(state,now);
@@ -74,8 +80,8 @@ const FinanceApp=(()=>{
     const breakdown=FinanceEngine.monthBreakdown(state,currentCycle,now);
     const cycleLast=parse(breakdown.cycleEnd);
     cycleLast.setDate(cycleLast.getDate()-1);
-    $('#upcomingCycle').textContent=dueLabel(breakdown.cycleStart)+' – '+
-      dueLabel(FinanceEngine.iso(cycleLast));
+    $('#upcomingCycle').textContent='Fino al '+dueLabel(availability.salary)+' · Ciclo '+
+      dueLabel(breakdown.cycleStart)+' – '+dueLabel(FinanceEngine.iso(cycleLast));
     const dues=availability.obligations.slice()
       .sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate)));
     const dueRows=dues.slice(0,3).map(x=>{
@@ -100,7 +106,7 @@ const FinanceApp=(()=>{
         '<span class="chevron" aria-hidden="true">›</span></button>';
     });
     $('#upcomingList').innerHTML=dueRows.length?dueRows.join('')
-      :'<div class="home-empty">Nessuna scadenza da pagare prima del prossimo stipendio.</div>';
+      :'<div class="home-empty">Nessuna scadenza da pagare entro il giorno del prossimo stipendio.</div>';
     const foot=$('#homeDueFoot');
     foot.hidden=!dues.length;
     foot.textContent=dues.length
@@ -590,7 +596,7 @@ const FinanceApp=(()=>{
 
   document.addEventListener('finanze:finance-changed',()=>refresh().catch(err=>{console.error(err);toast('Impossibile aggiornare i saldi')}));
 
-  async function init(){try{await load();await consumeRatePatch();await maintain();await load();render();bind();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(r=>r.update()).catch(()=>{})}catch(err){console.error(err);toast('Errore nel caricamento dei dati')}requestAnimationFrame(()=>setTimeout(()=>$('#boot').classList.add('hide'),120))}
+  async function init(){try{await load();await consumeRatePatch();await maintain();await load();render();bind();document.addEventListener('visibilitychange',checkDayChange);window.addEventListener('focus',checkDayChange);window.addEventListener('pageshow',checkDayChange);setInterval(checkDayChange,30000);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(r=>r.update()).catch(()=>{})}catch(err){console.error(err);toast('Errore nel caricamento dei dati')}requestAnimationFrame(()=>setTimeout(()=>$('#boot').classList.add('hide'),120))}
   return{init};
 })();
 document.addEventListener('DOMContentLoaded',FinanceApp.init);
