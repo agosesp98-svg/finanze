@@ -340,16 +340,8 @@ const FinanceEngine=(()=>{
     const usable=openAccounts.filter(a=>!a.protected);
     const primaryId=Number(setting(settings,'primaryAccountId',0));
     const primary=usable.find(a=>Number(a.id)===primaryId)||usable[0]||null;
-    const selectedSpending=Number(setting(settings,'spendingAccountId',
-      setting(settings,'salaryGuideSpendingAccount',0)));
-    // A saved account selection always wins. If none is set, recognize
-    // PostePay even when its account type has been changed to "Conto corrente".
-    // Never silently assign daily spending to the salary account while a
-    // clearly identified spending card is available.
-    const spending=usable.find(a=>Number(a.id)===selectedSpending)||
-      usable.find(a=>norm(a.kind).includes('prepag'))||
-      usable.find(a=>/\bpostepay\b|\bposte pay\b/i.test(String(a.name||'')))||
-      primary;
+    // Wallets are interchangeable for budgeting; the primary account is only a payment default.
+    const spending=primary;
     const budgetTotal=moneyRound(budgets.filter(b=>!b.archived)
       .reduce((s,b)=>s+Math.max(0,budgetTarget(b)-Number(b.spent||0)),0));
     const salary=salaryDate(settings,now),today=iso(now);
@@ -368,30 +360,31 @@ const FinanceEngine=(()=>{
     const rows=openAccounts.map(a=>{
       const dueItems=tagged.filter(c=>Number(c.accountId)===Number(a.id));
       const reservedDue=moneyRound(dueItems.reduce((s,c)=>s+Number(c.amount||0),0));
-      const budgetReserved=!a.protected&&spending&&Number(a.id)===Number(spending.id)
-        ?budgetTotal:0;
+      const budgetReserved=0;
       const balance=moneyRound(a.balance);
       const free=a.protected?0:moneyRound(Math.max(0,balance-reservedDue-budgetReserved));
       const shortfall=a.protected?0:moneyRound(Math.max(0,reservedDue+budgetReserved-balance));
-      return{id:a.id,name:a.name||'Conto',protected:!!a.protected,balance,
+      return{id:a.id,name:a.name||'Conto',kind:a.kind,protected:!!a.protected,balance,
         reservedDue,budgetReserved,free,shortfall,dueItems,
-        availableForBudget:Math.max(0,Math.min(budgetReserved,
-          moneyRound(balance-reservedDue))),
+        availableForBudget:a.protected?0:Math.max(0,moneyRound(balance-reservedDue)),
         isPrimary:!!primary&&Number(a.id)===Number(primary.id),
         isSpending:!!spending&&Number(a.id)===Number(spending.id)};
     });
     const sum=key=>moneyRound(rows.reduce((s,x)=>s+Number(x[key]||0),0));
+    const liquid=moneyRound(rows.filter(a=>!a.protected).reduce((s,a)=>s+a.balance,0));
+    const margin=moneyRound(liquid-sum('reservedDue'));
+    const spendable=Math.max(0,margin);
     return{today,salary,cycleStart:cycleStart(settings,now),
       primaryAccountId:primary?.id??null,spendingAccountId:spending?.id??null,
       primary:rows.find(x=>x.isPrimary)||null,
       spending:rows.find(x=>x.isSpending)||null,accounts:rows,
       obligations:tagged,obligationsCount:tagged.length,
       totalBalance:sum('balance'),totalReserved:sum('reservedDue'),
-      totalBudget:budgetTotal,totalFree:sum('free'),
-      totalShortfall:sum('shortfall'),budgetsAssigned:!!spending,
+      totalBudget:budgetTotal,totalFree:spendable,liquid,margin,
+      totalShortfall:sum('shortfall'),budgetsAssigned:false,
       accountAssignmentInferred:tagged.some(c=>c.assumed),
-      spendingAccountInferred:!usable.some(a=>Number(a.id)===selectedSpending),
-      spendingAvailable:rows.find(x=>x.isSpending)?.availableForBudget||0};
+      spendingAccountInferred:false,
+      spendingAvailable:spendable};
   }
 
   function calculate(snapshot={},now=new Date()){
