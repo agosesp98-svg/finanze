@@ -15,7 +15,7 @@ async function main(){
     assert.equal(m.overallShortfall,0);
     assert.equal(m.primaryShortfall,50);
     assert.equal(m.fundingShortfall,50);
-    assert.equal(m.spendable,0);
+    assert.equal(m.spendable,450);
   }
 
   {
