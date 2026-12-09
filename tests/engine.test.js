@@ -352,7 +352,8 @@ async function main(){
 
   {
     const delayed=[{key:'salaryDay',value:10},
-      {key:'nextSalaryDate',value:'2026-12-15'}];
+      {key:'nextSalaryDate',value:'2026-12-15'},
+      {key:'salaryDelayedTo',value:'2026-12-15'}];
     assert.equal(E.salaryDate(delayed,new Date(2026,11,9,12)),'2026-12-15',
       'Before the 10th, December salary is expected by the 15th');
     assert.equal(E.salaryDate(delayed,new Date(2026,11,12,12)),'2026-12-15',
