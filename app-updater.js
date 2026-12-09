@@ -1,7 +1,7 @@
 /* Client-only PWA update controls. App financial records stay in IndexedDB. */
 (()=>{
 'use strict';
-const VERSION='20261209w1';
+const VERSION='20261209w2';
 const label=()=>document.getElementById('finanzeVersionLabel');
 const status=()=>document.getElementById('finanzeUpdateStatus');
 const message=msg=>{for(const el of [status(),document.getElementById('finanzeHomeUpdateStatus')])if(el)el.textContent=msg};
@@ -28,9 +28,7 @@ async function upgrade(){
   const html=await response.text();
   const found=html.match(/<meta\s+name="finanze-version"\s+content="([^"]+)"/);
   if(!found)throw Error('Non riesco a verificare la versione pubblicata: il sito potrebbe essere ancora in fase di aggiornamento.');
-  if(found[1]!==VERSION){
-   throw Error('Versione pubblicata: '+found[1]+'. Versione attesa: '+VERSION+'. La pubblicazione non è ancora allineata: riprova più tardi senza cancellare alcun dato.');
-  }
+  if(!/^[a-zA-Z0-9._-]+$/.test(found[1]))throw Error('Versione pubblicata non valida.');
   message('Versione '+found[1]+' verificata. Aggiornamento in corso…');
   // Remove ONLY Cache Storage files used for the app shell.
   // Never touch IndexedDB, localStorage or the user's financial records.
