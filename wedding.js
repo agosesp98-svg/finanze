@@ -490,6 +490,34 @@ const FinanceWedding=(()=>{
       await persist();$('#weddingDialog').close();
     };
   }
+  function editPayday(month){
+    const value=project.forecast?.paydayOverrides?.[month]?.expectedBy||month+'-15';
+    dialog('Accredito previsto · '+fmtMonth(month),
+      '<form id="weddingPaydayForm" class="wedding-settings">'+
+      '<label>Data entro cui è atteso lo stipendio'+
+      '<input type="date" name="date" min="'+month+'-10" value="'+esc(value)+'" required></label>'+
+      '<p class="wedding-muted">È una data indicativa, non un incasso registrato. '+
+      'Il normale giorno di stipendio resta il 10 negli altri mesi.</p>'+
+      '<p class="wedding-form-error" role="alert"></p>'+
+      '<button class="primary-button">Aggiorna previsione</button></form>');
+    $('#weddingPaydayForm').onsubmit=async e=>{
+      e.preventDefault();
+      const next=e.currentTarget.elements.date.value;
+      if(!dateOK(next)||next.slice(0,7)!==month||Number(next.slice(8))<10)return;
+      try{
+        const f=project.forecast;
+        f.paydayOverrides=f.paydayOverrides||{};
+        f.paydayOverrides[month]={...(f.paydayOverrides[month]||{}),
+          expectedBy:next,status:'estimated'};
+        await FinanceDB.put('settings',{key:'nextSalaryDate',value:next});
+        await persist('Data indicativa aggiornata. Nessun incasso registrato.');
+        $('#weddingDialog').close();
+      }catch(err){
+        $('.wedding-form-error',$('#weddingDialog')).textContent=
+          err.message||'Errore di salvataggio.';
+      }
+    };
+  }
   function editIncome(month){
     const current=Number(project.forecast.incomes[month]||0);
     dialog('Entrata prevista · '+fmtMonth(month),
@@ -541,6 +569,8 @@ const FinanceWedding=(()=>{
       if(edit){openEstimate(edit.dataset.weddingEdit);return}
       const income=e.target.closest('[data-wedding-income]');
       if(income){editIncome(income.dataset.weddingIncome);return}
+      const payday=e.target.closest('[data-wedding-payday]');
+      if(payday){editPayday(payday.dataset.weddingPayday);return}
       if(e.target.closest('[data-wedding-close]'))$('#weddingDialog')?.close();
       if(e.target.closest('[data-view="wedding"]'))reload().then(render).catch(console.error);
     });
