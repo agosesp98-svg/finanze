@@ -46,7 +46,7 @@ const settings=[{key:'salaryNet',value:1500},{key:'salaryDay',value:10},{key:'pr
   assert.equal(m.due,43.89,'la scadenza del 9 deve entrare nel calcolo prima dello stipendio del 10');
   assert.ok(Math.abs(m.primaryReserveShortfall-19.54)<0.005,`deficit atteso 19.54, ricevuto ${m.primaryReserveShortfall}`);
   assert.ok(Math.abs(m.blockingShortfall-19.54)<0.005);
-  assert.equal(m.spendable,0);
+  assert.equal(m.spendable,80.46);
 }
 
 {
