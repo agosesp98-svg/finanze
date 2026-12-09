@@ -205,6 +205,9 @@ const FinanceWedding=(()=>{
     if(!override?.expectedBy)return'';
     const row=forecast().find(x=>x.month===month);
     const before=upcomingBeforePayday(month,override.expectedBy);
+    const earlier=round(before.items.filter(x=>x.dueDate<override.expectedBy)
+      .reduce((a,x)=>a+Number(x.amount||0),0));
+    const onDay=round(before.total-earlier);
     return '<div class="wedding-panel wedding-payday-panel">'+
       '<div class="wedding-panel-top"><h3>Dicembre: accredito entro il '+
       esc(fmtDate(override.expectedBy))+'</h3>'+
@@ -213,12 +216,14 @@ const FinanceWedding=(()=>{
       '<p>Stipendio'+(override.includes13th?' + tredicesima':'')+
       ' attesi, non ancora garantiti. La previsione di '+money(row?.income||0)+
       ' non è denaro già disponibile.</p>'+
-      (before.items.length?'<div class="wedding-inline"><span>Scadenze dal 10 al '+
-      esc(fmtDate(override.expectedBy))+
-      '<small>Incluse quelle dello stesso giorno dell’accredito</small></span><strong>'+
-      money(before.total)+'</strong></div>'+
+      (before.items.length?
+      '<div class="wedding-inline"><span>Prima dell’accredito previsto'+
+        '<small>Dal 10 al giorno precedente</small></span><strong>'+money(earlier)+'</strong></div>'+
+      '<div class="wedding-inline"><span>Il giorno previsto dell’accredito'+
+        '<small>Addebiti che possono precedere lo stipendio</small></span><strong>'+
+        money(onDay)+'</strong></div>'+
       '<details class="wedding-subdetails"><summary>Vedi '+before.items.length+
-      ' scadenze</summary>'+
+      ' scadenze ('+money(before.total)+')</summary>'+
       before.items.map(c=>'<div class="wedding-inline"><span>'+esc(c.name)+
         '<small>'+esc(fmtDate(c.dueDate))+(c.estimated?' · stima':'')+
         '</small></span><strong>'+money(c.amount)+'</strong></div>').join('')+
