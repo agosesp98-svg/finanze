@@ -263,7 +263,7 @@ const FinanceDB=(()=>{
                 liabilities.put(l);
               }else if(item.recurring===true){
                 const next=FinanceEngine.nextDateByCadence(item.dueDate,item.cadence);
-                if(next&&!others.some(c=>!c.archived&&c.active!==false&&!c.paidDate&&
+                if(next&&(!item.recurrenceEnd||next<=item.recurrenceEnd)&&!others.some(c=>!c.archived&&c.active!==false&&!c.paidDate&&
                   c.dueDate===next&&String(c.name)===String(item.name))){
                   const copy={...item};delete copy.id;delete copy.paidDate;
                   delete copy.paidAmount;copy.active=true;copy.generated=true;copy.dueDate=next;
