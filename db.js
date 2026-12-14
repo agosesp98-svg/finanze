@@ -751,6 +751,18 @@ const FinanceDB=(()=>{
           (own(o.changes,'active')&&o.changes.active!==false)||(own(o.changes,'estimated')&&typeof o.changes.estimated!=='boolean'))throw Error('Modifica scadenza non valida.');
         keys.add(key);writes.push({store:'commitments',value:n});
         rows.push({label:item.name,before:item,after:n});
+      }else if(o?.type==='addCommitment'){
+        check(o,['type','name','amount','dueDate','cadence','accountId','recurrenceEnd','estimated']);
+        const name=typeof o.name==='string'?o.name.trim():'',key='new:'+FinanceEngine.norm(name);
+        const cadence=o.cadence||'Una tantum';
+        if(!name||name.length>120||keys.has(key)||!finite(o.amount)||o.amount<=0||!date(o.dueDate)||
+          !['Una tantum','Settimanale','Ogni 14 giorni','Ogni 21 giorni','Mensile'].includes(cadence)||
+          (o.recurrenceEnd!=null&&(!date(o.recurrenceEnd)||o.recurrenceEnd<o.dueDate))||
+          (o.estimated!=null&&typeof o.estimated!=='boolean')||
+          (o.accountId!=null&&(!Number.isInteger(o.accountId)||!(snapshot.accounts||[]).some(a=>a.id===o.accountId&&!a.archived&&!a.protected))))throw Error('Nuova scadenza non valida.');
+        if((snapshot.commitments||[]).some(x=>!x.archived&&FinanceEngine.norm(x.name)===FinanceEngine.norm(name)&&(x.dueDate===o.dueDate||x.active!==false&&!x.paidDate)))throw Error('Esiste già una scadenza simile: '+name);
+        const value={name,amount:o.amount,dueDate:o.dueDate,cadence,accountId:o.accountId??null,recurrenceEnd:o.recurrenceEnd??null,estimated:!!o.estimated,active:true,recurring:cadence!=='Una tantum'};
+        keys.add(key);writes.push({store:'commitments',value,add:true});rows.push({label:name,before:null,after:value});
       }else if(o?.type==='archiveExpectedIncome'){
         check(o,['type','id','expected']);
         check(o.expected,['name','amount','status']);
@@ -769,7 +781,7 @@ const FinanceDB=(()=>{
     return{skipped:false,rows,writes};
   }
   async function applyIncremental(patch){
-    const db=await open(),stores=['settings','weddingProjects','commitments','expectedIncomes'];
+    const db=await open(),stores=['settings','weddingProjects','commitments','expectedIncomes','accounts'];
     return new Promise((resolve,reject)=>{
       const tx=db.transaction(stores,'readwrite'),snapshot={};let remaining=stores.length,prepared,fault;
       tx.oncomplete=()=>resolve({skipped:prepared.skipped,rows:prepared.rows});
@@ -779,7 +791,7 @@ const FinanceDB=(()=>{
         req.onsuccess=()=>{
           snapshot[store]=req.result||[];
           if(--remaining)return;
-          try{prepared=prepareIncremental(snapshot,patch);for(const w of prepared.writes)tx.objectStore(w.store).put(w.value)}
+          try{prepared=prepareIncremental(snapshot,patch);for(const w of prepared.writes){const store=tx.objectStore(w.store);if(w.add)store.add(w.value);else store.put(w.value)}}
           catch(err){fault=err;tx.abort()}
         };
       }
