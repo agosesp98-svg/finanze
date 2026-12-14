@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const DB=require('../db.js');
 global.FinanceEngine=require('../engine.js');
 const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
-const tables={accounts:[{id:1,name:'Bank',balance:100},{id:2,name:'Wallet',balance:10}],budgets:[{id:1,name:'Food',spent:0}],movements:[],settings:[],weddingProjects:[{id:'wedding-main',forecast:{incomes:{'2027-01':700}}}]};
+const tables={accounts:[{id:1,name:'Bank',balance:100},{id:2,name:'Wallet',balance:10}],budgets:[{id:1,name:'Food',spent:0}],movements:[],settings:[],commitments:[{id:1,name:'Service',amount:20,dueDate:'2027-01-15',active:true,recurring:true,cadence:'Mensile'}],expectedIncomes:[{id:1,name:'Client',amount:100,status:'pending'}],weddingProjects:[{id:'wedding-main',forecast:{incomes:{'2027-01':700}}}]};
 let rejectNextAdd=false;
 global.indexedDB={open(){const req={result:{transaction(names){
   const staged=Object.fromEntries(names.map(k=>[k,clone(tables[k])]));
@@ -38,5 +38,16 @@ global.indexedDB={open(){const req={result:{transaction(names){
  const y=await DB.recordMovement({type:'expense',date:now,amount:5,accountId:1,budgetCycle:cycle});
  tables.weddingProjects[0].suppliers=[{installments:[{paymentMovementIds:[y]}]}];
  await assert.rejects(()=>DB.reviseQuickMovement(y));assert.equal(tables.accounts[0].balance,62.5);
- console.log('Atomic quick entries, rollback, undo, linked-movement protection and shared salary forecast: OK');
+ const ledger=clone(tables.movements),accounts=clone(tables.accounts);
+ const patch={kind:'finanze-incremental-update',version:1,patchId:'synthetic-1',operations:[{type:'salary',month:'2027-02',expected:750,amount:800},{type:'commitment',id:1,expected:{name:'Service',amount:20,dueDate:'2027-01-15'},changes:{amount:25}},{type:'archiveExpectedIncome',id:1,expected:{name:'Client',amount:100,status:'pending'}}]};
+ const preview=DB.prepareIncremental(tables,patch);assert.equal(preview.rows.length,3);assert.equal(tables.commitments[0].amount,20);
+ const done=await DB.applyIncremental(patch);assert.equal(done.skipped,false);assert.equal(tables.commitments[0].amount,25);assert.equal(tables.expectedIncomes[0].archived,true);assert.equal(tables.weddingProjects[0].forecast.incomes['2027-02'],800);
+ assert.equal((await DB.applyIncremental(patch)).skipped,true);
+ assert.deepEqual(tables.movements,ledger);assert.deepEqual(tables.accounts,accounts);
+ const stale={...patch,patchId:'synthetic-stale',operations:[{type:'salary',month:'2027-02',expected:800,amount:900},{type:'commitment',id:1,expected:{name:'Service',amount:20,dueDate:'2027-01-15'},changes:{amount:35}}]};
+ await assert.rejects(()=>DB.applyIncremental(stale));assert.equal(tables.weddingProjects[0].forecast.incomes['2027-02'],800);assert.equal(tables.commitments[0].amount,25);
+ const stop={...patch,patchId:'synthetic-stop',operations:[{type:'commitment',id:1,expected:{name:'Service',amount:25,dueDate:'2027-01-15',active:true},changes:{active:false}}]};
+ await DB.applyIncremental(stop);assert.equal(tables.commitments[0].recurrenceStopped,true);assert.equal(FinanceEngine.scheduledCommitments(tables.commitments,new Date(2027,0,15,12)).length,0);
+ const forbidden={...patch,patchId:'synthetic-forbidden',operations:[{type:'account',id:1,balance:500}]};await assert.rejects(()=>DB.applyIncremental(forbidden));assert.deepEqual(tables.accounts,accounts);
+ console.log('Atomic quick entries, rollback, undo, linked-movement protection, incremental conflict and idempotence: OK');
 })().catch(err=>{console.error(err);process.exitCode=1});
