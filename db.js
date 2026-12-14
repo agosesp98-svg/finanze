@@ -743,6 +743,10 @@ const FinanceDB=(()=>{
         if(!own(o.expected,'amount')||!own(o.expected,'dueDate')||!own(o.expected,'name')||!Object.keys(o.changes).length||
           Object.keys(o.changes).some(k=>!own(o.expected,k))||Object.keys(o.expected).some(k=>!same(item[k]??null,o.expected[k])))throw Error('Scadenza '+item.name+' cambiata: aggiornamento non applicato.');
         const n={...item,...o.changes};
+        if(n.active===false){
+          if((snapshot.commitments||[]).some(x=>x.id!==item.id&&!x.archived&&x.active!==false&&!x.paidDate&&FinanceEngine.norm(x.name)===FinanceEngine.norm(item.name)))throw Error('Esistono altre scadenze attive con lo stesso nome. Verifica prima il piano.');
+          n.recurrenceStopped=true;
+        }
         if(!finite(n.amount)||n.amount<=0||!date(n.dueDate)||(n.recurrenceEnd!=null&&(!date(n.recurrenceEnd)||n.recurrenceEnd<n.dueDate))||
           (own(o.changes,'active')&&o.changes.active!==false)||(own(o.changes,'estimated')&&typeof o.changes.estimated!=='boolean'))throw Error('Modifica scadenza non valida.');
         keys.add(key);writes.push({store:'commitments',value:n});
