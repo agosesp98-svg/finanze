@@ -228,10 +228,10 @@ const FinanceDB=(()=>{
             commitments.getAll().onsuccess=e=>{
               const others=e.target.result;
               accounts.put({...account,balance:Math.round((Number(account.balance||0)-sum)*100)/100});
-              commitments.put({...item,accountId:aid,active:false,paidDate:date,paidAmount:sum});
-              movements.add({type:'expense',date,title:item.name||related?.name||'Scadenza',
-                amount:sum,accountId:aid,category:related?'Rata':'Scadenza',
-                commitmentId:id,...(related?{liabilityId:related.id}:{})});
+              const paid={...item,accountId:aid,active:false,paidDate:date,paidAmount:sum};
+              commitments.put(paid);
+              const undo={version:1,kind:'commitment',before:item,after:paid,liabilityBefore:related||null,liabilityAfter:null,successor:null};
+              const createSuccessor=copy=>{undo.successor={...copy,generatedFromCommitmentId:id};commitments.add(undo.successor)};
               if(related){
                 const l={...related};
                 const final=Number(l.finalPayment||0)>0&&l.finalPaymentDate===item.dueDate&&
@@ -260,16 +260,29 @@ const FinanceDB=(()=>{
                     if(next)l.nextDueDate=next;
                   }
                 }
-                liabilities.put(l);
+                liabilities.put(l);undo.liabilityAfter=l;
+                const cutoff=l.recurrenceEnd||l.finalDueDate||'',next=l.nextDueDate;
+                const finalNext=!!(l.monthlyPhaseComplete&&Number(l.finalPayment||0)>0&&next===l.finalPaymentDate);
+                const expected=finalNext?Number(l.finalPayment):FinanceEngine.liabilityAmountForMonth(l,String(next||'').slice(0,7));
+                const exists=others.some(x=>x.id!==id&&x.dueDate&&(!x.archived&&x.active!==false||x.paidDate)&&
+                  (Number(x.liabilityId)===Number(l.id)||!!(l.scheduleKey&&x.liabilityKey===l.scheduleKey))&&
+                  Math.abs(Number(x.amount||0)-expected)<.005&&String(x.dueDate).slice(0,7)===String(next||'').slice(0,7)&&Math.abs((FinanceEngine.parse(x.dueDate)-FinanceEngine.parse(next))/86400000)<=3);
+                if(!l.completed&&next&&expected>0&&!exists&&(finalNext||!cutoff||next<=cutoff)){
+                  createSuccessor({name:l.name||(finalNext?'Pagamento finale':'Rata'),amount:expected,dueDate:next,cadence:finalNext?'Una tantum':'Mensile',estimated:false,active:true,recurring:!finalNext,generated:true,accountId:l.accountId||null,liabilityId:l.id,liabilityKey:l.scheduleKey||'',note:finalNext?'Pagamento finale collegato al finanziamento':'Scadenza collegata al piano rate'});
+                }
               }else if(item.recurring===true){
                 const next=FinanceEngine.nextDateByCadence(item.dueDate,item.cadence);
                 if(next&&(!item.recurrenceEnd||next<=item.recurrenceEnd)&&!others.some(c=>!c.archived&&c.active!==false&&!c.paidDate&&
                   c.dueDate===next&&String(c.name)===String(item.name))){
                   const copy={...item};delete copy.id;delete copy.paidDate;
                   delete copy.paidAmount;copy.active=true;copy.generated=true;copy.dueDate=next;
-                  commitments.add(copy);
+                  delete copy.generatedFromCommitmentId;
+                  createSuccessor(copy);
                 }
               }
+              movements.add({type:'expense',date,title:item.name||related?.name||'Scadenza',
+                amount:sum,accountId:aid,category:related?'Rata':'Scadenza',
+                commitmentId:id,...(related?{liabilityId:related.id}:{}),linkedUndo:undo});
             };
           };
         };
@@ -309,12 +322,13 @@ const FinanceDB=(()=>{
             return fail('Seleziona un conto spendibile e attivo.');
           if(Number(account.balance||0)+0.00001<sum)
             return fail('Saldo insufficiente sul conto selezionato.');
+          const before=JSON.parse(JSON.stringify(installment));
           account.balance=Math.round((Number(account.balance||0)-sum)*100)/100;
           installment.paidByMe=Math.round((Number(installment.paidByMe||0)+sum)*100)/100;
           installment.paidDate=date;
           const req=movements.add({type:'expense',date,title:supplier.name+' · '+installment.label,
             amount:sum,accountId:aid,category:'Matrimonio',weddingProjectId:project.id,
-            weddingSupplierId:supplierId,weddingInstallmentId:installmentId});
+            weddingSupplierId:supplierId,weddingInstallmentId:installmentId,linkedUndo:{version:1,kind:'wedding',before}});
           req.onsuccess=()=>{
             installment.paymentMovementIds=[...(installment.paymentMovementIds||[]),req.result];
             accounts.put(account);projects.put(project);
@@ -798,6 +812,67 @@ const FinanceDB=(()=>{
     });
   }
 
-  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement,prepareIncremental,applyIncremental};
+  // Undo only new linked payments whose affected records still match the
+  // post-payment state. Never reconstruct undocumented historical payments.
+  function sameRecord(a,b){
+    const normalize=v=>v&&typeof v==='object'?(Array.isArray(v)?v.map(normalize):Object.fromEntries(Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>[k,normalize(v[k])]))):v;
+    return JSON.stringify(normalize(a))===JSON.stringify(normalize(b));
+  }
+  function prepareLinkedUndo(snapshot,id){
+    const all=snapshot.movements||[],m=all.find(x=>Number(x.id)===Number(id)),u=m?.linkedUndo;
+    const fail=msg=>{throw Error(msg)};
+    if(!u||u.version!==1||m.type!=='expense'||!Number.isFinite(Number(m.amount))||Number(m.amount)<=0||m.budgetId!=null)fail('Registrazione storica o non reversibile.');
+    const a=(snapshot.accounts||[]).find(x=>Number(x.id)===Number(m.accountId));
+    if(!a||a.archived||!Number.isFinite(Number(a.balance)))fail('Portafoglio non disponibile.');
+    if(all.some(x=>x.type==='adjustment'&&Number(x.id)>Number(m.id)&&Number(x.accountId)===Number(m.accountId)))fail('Il saldo è stato rettificato dopo il pagamento.');
+    const refs=(snapshot.weddingProjects||[]).flatMap(p=>(p.suppliers||[]).flatMap(s=>(s.installments||[]).filter(i=>(i.paymentMovementIds||[]).some(x=>Number(x)===Number(m.id))).map(i=>({p,s,i}))));
+    const writes=[],deletes=[];
+    if(u.kind==='commitment'){
+      const items=snapshot.commitments||[],current=items.find(c=>Number(c.id)===Number(m.commitmentId));
+      if(refs.length||!current||!sameRecord(current,u.after)||Number(u.before?.id)!==Number(m.commitmentId)||!current.paidDate||current.active!==false||Number(current.paidAmount)!==Number(m.amount))fail('La scadenza è stata modificata o collegata altrove.');
+      const belongs=x=>u.liabilityBefore?Number(x.liabilityId)===Number(u.liabilityBefore.id)||!!(u.liabilityBefore.scheduleKey&&x.liabilityKey===u.liabilityBefore.scheduleKey):FinanceEngine.norm(x.name)===FinanceEngine.norm(current.name);
+      if(items.some(x=>x.id!==current.id&&belongs(x)&&x.dueDate>current.dueDate&&x.paidDate))fail('È stata registrata una rata successiva: annulla prima quella.');
+      if(u.liabilityBefore){
+        const l=(snapshot.liabilities||[]).find(x=>Number(x.id)===Number(u.liabilityBefore.id));
+        if(!l||!sameRecord(l,u.liabilityAfter))fail('Il finanziamento è cambiato dopo il pagamento.');
+        writes.push({store:'liabilities',value:u.liabilityBefore});
+      }
+      if(u.successor){
+        const found=items.filter(x=>x.generatedFromCommitmentId===current.id);
+        if(found.length!==1)fail('La scadenza successiva è stata modificata.');
+        const {id:nextId,...rest}=found[0];
+        if(!sameRecord(rest,u.successor)||all.some(x=>Number(x.commitmentId)===Number(nextId)))fail('La scadenza successiva è già stata modificata o pagata.');
+        deletes.push({store:'commitments',key:nextId});
+      }
+      writes.push({store:'commitments',value:u.before});
+    }else if(u.kind==='wedding'){
+      if(refs.length!==1||!u.before)fail('Il collegamento con il fornitore è cambiato.');
+      const {p,s,i}=refs[0];
+      if(p.id!==m.weddingProjectId||s.id!==m.weddingSupplierId||i.id!==m.weddingInstallmentId)fail('Il collegamento con il fornitore è cambiato.');
+      const after={...u.before,paidByMe:Math.round((Number(u.before.paidByMe||0)+Number(m.amount))*100)/100,paidDate:m.date,paymentMovementIds:[...(u.before.paymentMovementIds||[]),m.id]};
+      if(!sameRecord(i,after))fail('L’acconto è stato modificato: annulla prima eventuali pagamenti successivi.');
+      writes.push({store:'weddingProjects',value:{...p,suppliers:p.suppliers.map(x=>x.id===s.id?{...x,installments:x.installments.map(j=>j.id===i.id?u.before:j)}:x)}});
+    }else fail('Operazione non supportata.');
+    writes.push({store:'accounts',value:{...a,balance:Math.round((Number(a.balance)+Number(m.amount))*100)/100}});
+    deletes.push({store:'movements',key:m.id});
+    return{writes,deletes};
+  }
+  async function undoLinkedPayment(id){
+    if(!Number.isInteger(Number(id))||Number(id)<=0)throw Error('Movimento non valido.');
+    const db=await open(),stores=['accounts','commitments','liabilities','movements','weddingProjects'];
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(stores,'readwrite'),snapshot={};let remaining=stores.length,fault;
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(fault||tx.error||Error('Annullamento non riuscito.'));
+      for(const store of stores){
+        const req=tx.objectStore(store).getAll();req.onsuccess=()=>{
+          snapshot[store]=req.result||[];if(--remaining)return;
+          try{const p=prepareLinkedUndo(snapshot,id);for(const w of p.writes)tx.objectStore(w.store).put(w.value);for(const d of p.deletes)tx.objectStore(d.store).delete(d.key)}
+          catch(err){fault=err;tx.abort()}
+        };
+      }
+    });
+  }
+
+  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement,prepareIncremental,applyIncremental,prepareLinkedUndo,undoLinkedPayment};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceDB;
