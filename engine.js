@@ -218,6 +218,41 @@ const FinanceEngine=(()=>{
 
   // One editable salary forecast. Older backups keep their original wedding table
   // as a read-only fallback until the first edit; no balance is changed.
+  // Local-only shorthand interpreter: a suggestion, never a financial write.
+  function parseQuickEntry(text,snapshot={}){
+    const raw=String(text||'').trim(),s=norm(raw),notes=[];
+    const result={amount:null,accountId:null,budgetId:null,category:'',title:raw,notes};
+    if(!raw)return result;
+    const matches=[...s.matchAll(/(?:€\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro\b))/g)];
+    let token=matches.length===1?(matches[0][1]||matches[0][2]):null;
+    if(!matches.length){const numbers=[...s.matchAll(/\b\d+(?:[.,]\d{1,2})?\b/g)];if(numbers.length===1)token=numbers[0][0]}
+    if(token&&Number(token.replace(',','.'))>0)result.amount=Number(token.replace(',','.'));
+    else notes.push('Controlla l’importo: deve essere univoco.');
+    const words=(v)=>norm(v).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const hay=' '+words(s)+' ';
+    const contains=v=>{const w=words(v);return w.length>=2&&hay.includes(' '+w+' ')};
+    const accounts=(snapshot.accounts||[]).filter(a=>!a.archived&&!a.protected);
+    const found=accounts.filter(a=>contains(a.name)||(isCashAccount(a)&&/\b(contanti|cash)\b/.test(s)));
+    if(found.length===1)result.accountId=found[0].id;
+    else if(found.length>1)notes.push('Sono stati indicati più portafogli.');
+    else notes.push('Verifica il portafoglio selezionato.');
+    const aliases=[{labels:['benzina','carburante','diesel','gasolio','rifornimento'],match:/benzina|carburante|auto|trasport/i},{labels:['supermercato','alimentari','spesa alimentare','generi alimentari'],match:/alimentari|supermercato|spesa/i},{labels:['sigarette','tabacco'],match:/tabacco|sigarette/i},{labels:['pizza','ristorante','aperitivo','uscita','cena'],match:/uscite|svago|ristor|tempo libero/i}];
+    const budgets=(snapshot.budgets||[]).filter(b=>!b.archived&&budgetTarget(b)>0);
+    const categories=(snapshot.settings||[]).find(x=>x.key==='customExpenseCategories')?.value||[];
+    const alias=aliases.filter(a=>a.labels.some(contains));
+    const bs=budgets.filter(b=>contains(b.name)||alias.some(a=>a.match.test(norm(b.name))));
+    const cs=Array.isArray(categories)?categories.filter(contains):[];
+    if(bs.length===1){result.budgetId=bs[0].id;result.category=bs[0].name}
+    else if(!bs.length&&cs.length===1)result.category=cs[0];
+    else if(bs.length>1||cs.length>1)notes.push('Scegli la categoria corretta.');
+    let title=raw.replace(/(?:€\s*\d+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?\s*(?:€|euro\b))/gi,' ').replace(/^\s*(?:ho\s+)?(?:speso|pagato|ricevuto|incassato)\s*/i,'').replace(/\s+/g,' ').trim();
+    if(token&&!matches.length)title=title.replace(token,'').trim();
+    if(found.length===1){const name=found[0].name;const escaped=name.replace(/[.*+?^\x24{}()|[\]\\]/g,'\\  function salaryForecastMap(snapshot={}){');title=title.replace(new RegExp('\\b(?:in|con|su|da)\\s+'+escaped+'\\b','i'),'').trim()}
+    title=title.replace(/^(?:di|per)\s+/i,'').replace(/\s+(?:di|per|in|con|su|da)$/i,'').trim();
+    result.title=title?title[0].toUpperCase()+title.slice(1):'';
+    return result;
+  }
+
   function salaryForecastMap(snapshot={}){
     const legacy=snapshot.weddingProjects?.find(p=>p.id==='wedding-main')?.forecast?.incomes||{};
     const stored=setting(snapshot.settings||[],'salaryForecastByMonth',{});
@@ -530,6 +565,6 @@ const FinanceEngine=(()=>{
     return{changed};
   }
 
-  return{norm,iso,parse,isCashAccount,weddingObligations,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
+  return{norm,iso,parse,isCashAccount,weddingObligations,parseQuickEntry,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceEngine;
