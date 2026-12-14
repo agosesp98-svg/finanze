@@ -54,10 +54,14 @@
 
         <div class="home-quick-actions" aria-label="Operazioni rapide"><button type="button" data-quick-mode="expense"><span aria-hidden="true">−</span>Spesa</button><button type="button" data-quick-mode="income"><span aria-hidden="true">+</span>Entrata</button><button type="button" data-quick-mode="transfer"><span aria-hidden="true">⇄</span>Trasferisci</button></div>
         <p id="homePayday" class="home-payday"></p>
-        <button id="homeSalaryAttention" class="attention-action" data-open-salary type="button" hidden><span><b>Hai ricevuto lo stipendio?</b><small>Conferma l’accredito quando arriva.</small></span><span aria-hidden="true">›</span></button>
+        <section id="homeActivities" class="home-activities" aria-labelledby="homeActivityTitle" hidden>
+          <div class="section-title home-section-title"><div><h2 id="homeActivityTitle">Richiede attenzione</h2><p id="homeActivityCount"></p></div></div>
+          <div id="homeActivityList" aria-live="polite"></div>
+          <button type="button" id="homeActivityMore" class="section-show-more" hidden>Mostra tutte</button>
+        </section>
         <section class="home-due" aria-labelledby="homeDueTitle">
           <div class="section-title home-section-title">
-            <div><h2 id="homeDueTitle">Da fare</h2><p id="upcomingCycle">Entro il giorno del prossimo stipendio</p></div>
+            <div><h2 id="homeDueTitle">Prossime scadenze</h2><p id="upcomingCycle">Entro il giorno del prossimo stipendio</p></div>
             <button type="button" data-view="plan" aria-label="Apri tutte le uscite programmate">Vedi tutte</button>
           </div>
           <div id="upcomingList" class="list-card home-due-list" aria-live="polite"></div>
@@ -200,6 +204,7 @@
   <input id="weddingAdjustmentFile" type="file" accept="application/json,.json" hidden aria-label="Importa un aggiornamento del piano Matrimonio">
   <input id="weddingImportFile" type="file" accept="application/json,.json" hidden aria-label="Importa un piano Matrimonio privato">
   <input id="backupInput" type="file" accept="application/json,.json" hidden>
+  <input id="incrementalFileInput" type="file" accept="application/json,.json" hidden aria-label="Seleziona aggiornamento privato">
   <input id="planFileInput" type="file" accept="application/json,.json" hidden aria-label="Seleziona il piano privato da importare">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
