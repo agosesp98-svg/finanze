@@ -21,8 +21,8 @@
   <link rel="stylesheet" href="./ui-polish.css?v=20261214w5">
   <link rel="stylesheet" href="./home-clean.css?v=20261214w5">
   <link rel="stylesheet" href="./pages-clean.css?v=20261214w5">
-  <link rel="stylesheet" href="./availability-ui.css?v=20261214w5">
   <link rel="stylesheet" href="./wedding.css?v=20261214w5">
+  <link rel="stylesheet" href="./availability-ui.css?v=20261214w5">
 </head>
 <body>
   <div id="boot" class="boot" aria-live="polite"><div class="boot-mark">€</div></div>
@@ -46,7 +46,7 @@
         </button>
         <div class="home-spending-ledger" id="homeSpendingLedger" aria-label="Margine dopo gli impegni">
           <div>
-            <small>Margine spendibile</small>
+            <small>Disponibilità dopo gli impegni</small>
             <strong id="homeSpendingValue">€ 0,00</strong>
           </div>
           <p id="homeSpendingNote">Dopo gli impegni</p>
@@ -54,9 +54,10 @@
 
         <div class="home-quick-actions" aria-label="Operazioni rapide"><button type="button" data-quick-mode="expense"><span aria-hidden="true">−</span>Spesa</button><button type="button" data-quick-mode="income"><span aria-hidden="true">+</span>Entrata</button><button type="button" data-quick-mode="transfer"><span aria-hidden="true">⇄</span>Trasferisci</button></div>
         <p id="homePayday" class="home-payday"></p>
+        <button id="homeSalaryAttention" class="attention-action" data-open-salary type="button" hidden><span><b>Hai ricevuto lo stipendio?</b><small>Conferma l’accredito quando arriva.</small></span><span aria-hidden="true">›</span></button>
         <section class="home-due" aria-labelledby="homeDueTitle">
           <div class="section-title home-section-title">
-            <div><h2 id="homeDueTitle">Da pagare</h2><p id="upcomingCycle">Entro il giorno del prossimo stipendio</p></div>
+            <div><h2 id="homeDueTitle">Da fare</h2><p id="upcomingCycle">Entro il giorno del prossimo stipendio</p></div>
             <button type="button" data-view="plan" aria-label="Apri tutte le uscite programmate">Vedi tutte</button>
           </div>
           <div id="upcomingList" class="list-card home-due-list" aria-live="polite"></div>
@@ -84,6 +85,7 @@
           </div>
         </details>
 
+        <button id="homeWeddingShortcut" class="attention-action" data-view="wedding" type="button" hidden><span><b>Matrimonio</b><small id="homeWeddingMeta"></small></span><span aria-hidden="true">›</span></button>
         <section class="home-accounts" aria-labelledby="homeAccountsTitle">
           <div class="section-title home-section-title">
             <h2 id="homeAccountsTitle">Portafogli</h2>
@@ -129,11 +131,11 @@
             <button type="button" data-view="wedding">Piano matrimonio <span aria-hidden="true">›</span></button>
           </div>
         </section>
-        <section id="forecastSection" class="plan-section" aria-labelledby="forecastSectionTitle">
+        <details class="plan-fold" id="forecastFold"><summary>Previsioni dei prossimi mesi</summary><section id="forecastSection" class="plan-section" aria-labelledby="forecastSectionTitle">
           <div class="section-title clean-section-title"><div><h2 id="forecastSectionTitle">Prossimi cicli</h2><p>Dal 10 al 9 del mese seguente, se l'accredito è il 10</p></div><span>6 mesi</span></div>
           <div id="projectionList" class="projection"></div>
         </section>
-        <section id="loanManagement" class="plan-section" aria-labelledby="loanManagementTitle">
+        </details><details class="plan-fold" id="loanFold"><summary>Finanziamenti</summary><section id="loanManagement" class="plan-section" aria-labelledby="loanManagementTitle">
           <div class="section-title clean-section-title loan-section-heading"><h2 id="loanManagementTitle" tabindex="-1">Rate e finanziamenti</h2><span class="loan-heading-meta" id="loanCount">Scadenze e rate</span></div>
           <div id="liabilityList" class="list-card"></div>
           <details id="excludedLoansDetails" class="excluded-loans" hidden>
@@ -142,16 +144,16 @@
             <div id="excludedLoanList" class="list-card"></div>
           </details>
         </section>
-        <section id="scheduledSection" class="plan-section" aria-labelledby="scheduledSectionTitle">
-          <div class="section-title clean-section-title"><h2 id="scheduledSectionTitle" tabindex="-1">Uscite programmate</h2><button type="button" data-new-commitment>Nuova</button></div>
+        </details><section id="scheduledSection" class="plan-section" aria-labelledby="scheduledSectionTitle">
+          <div class="section-title clean-section-title"><h2 id="scheduledSectionTitle" tabindex="-1">Calendario delle uscite</h2><button type="button" data-new-commitment>Nuova</button></div>
           <div id="scheduledList" class="list-card"></div>
           <button id="scheduledExpand" type="button" class="section-show-more" hidden>Mostra tutte le scadenze</button>
         </section>
-        <section id="budgetSection" class="plan-section" aria-labelledby="budgetSectionTitle">
+        <details class="plan-fold" id="budgetFold"><summary>Budget quotidiano</summary><section id="budgetSection" class="plan-section" aria-labelledby="budgetSectionTitle">
           <div class="section-title clean-section-title"><h2 id="budgetSectionTitle">Budget</h2><button type="button" data-new-budget>Nuovo</button></div>
           <div id="budgetList" class="list-card"></div>
         </section>
-        <div id="incomeList" class="plan-expected-incomes" hidden></div>
+        </details><div id="incomeList" class="plan-expected-incomes" hidden></div>
         <details class="plan-secondary-details" id="planExtra">
           <summary>Analisi e storico <span aria-hidden="true">⌄</span></summary>
           <div id="planStrategy" class="plan-priority" hidden></div>
@@ -161,7 +163,7 @@
       </section>
 
       <section id="view-wedding" class="view" aria-labelledby="weddingTitle">
-        <div class="page-head clear-page-head wedding-page-head"><div><h1 id="weddingTitle">Matrimonio</h1><p>Fornitori, scadenze e risparmi realmente disponibili.</p></div></div>
+        <button type="button" class="text-button" data-view="goals">‹ Tutti gli obiettivi</button><div class="page-head clear-page-head wedding-page-head"><div><h1 id="weddingTitle">Matrimonio</h1><p>Fornitori, scadenze e risparmi realmente disponibili.</p></div></div>
         <div id="weddingRoot"><p class="wedding-muted">Caricamento del piano...</p></div>
       </section>
 
@@ -170,6 +172,7 @@
           <div><h1 id="goalsTitle">Obiettivi</h1><p>Metti da parte, un passo alla volta.</p></div>
           <button class="page-add-action" type="button" data-new-goal>+ Nuovo</button>
         </div>
+        <button id="goalWeddingShortcut" class="attention-action" data-view="wedding" type="button"><span><b>Matrimonio</b><small id="goalWeddingMeta">Fornitori, pagamenti e previsioni</small></span><span aria-hidden="true">›</span></button>
         <section class="goals-overview" aria-label="Riepilogo risparmi">
           <div><small>Accantonati negli obiettivi</small><strong id="goalTotalSaved">—</strong></div>
           <div><small>Ancora da accantonare</small><strong id="goalTotalRemaining">—</strong></div>
@@ -184,13 +187,12 @@
       <button class="tab active" type="button" data-view="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 10 8-6 8 6v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9Z"/></svg><span>Oggi</span></button>
       <button class="tab" type="button" data-view="movements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Movimenti</span></button>
       <button class="tab" type="button" data-view="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Piano</span></button>
-      <button class="tab" type="button" data-view="wedding"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-9-5.8-9-12.4A5.2 5.2 0 0 1 12 5a5.2 5.2 0 0 1 9 3.6C21 15.2 12 21 12 21Z"/></svg><span>Matrimonio</span></button>
       <button class="tab" type="button" data-view="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg><span>Obiettivi</span></button>
     </nav>
   </div>
 
   <div id="sheetBackdrop" class="sheet-backdrop"></div>
-  <section id="sheet" class="sheet" aria-hidden="true" aria-modal="true" role="dialog">
+  <section id="sheet" class="sheet" aria-hidden="true" aria-modal="true" role="dialog" aria-labelledby="sheetTitle">
     <div class="sheet-grabber"></div><div class="sheet-head"><h2 id="sheetTitle">Dettaglio</h2><button class="icon-button" type="button" data-close-sheet aria-label="Chiudi">×</button></div><div id="sheetBody" class="sheet-body"></div>
   </section>
   <dialog id="weddingDialog" aria-label="Gestione matrimonio"></dialog>
