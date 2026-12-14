@@ -311,6 +311,9 @@ const FinanceEngine=(()=>{
       Number(b.suspected)-Number(a.suspected)||String(a.name).localeCompare(String(b.name),'it'));
   }
 
+  // Cash is a manual wallet: its commitments reserve pooled liquidity, not bank debit coverage.
+  const isCashAccount=a=>!!a&&(norm(a.kind)==='contanti'||norm(a.kind)==='cash'||norm(a.name)==='contanti');
+
   function commitmentAccountId(c,liabilities,primary){
     let accountId=c.accountId;
     if(!accountId&&(c.liabilityId||c.liabilityKey)){
@@ -329,7 +332,7 @@ const FinanceEngine=(()=>{
     return [...dueByAccount.entries()].map(([key,due])=>{
       const account=key==='unassigned'?null:accounts.find(a=>Number(a.id)===Number(key));
       const balance=account&&!account.protected?Number(account.balance||0):0;
-      return{accountId:account?.id??null,accountName:account?.name||'Conto da finanziare',due,balance,shortfall:Math.max(0,due-balance)};
+      return{accountId:account?.id??null,accountName:account?.name||'Conto da finanziare',due,balance,shortfall:isCashAccount(account)?0:Math.max(0,due-balance)};
     });
   }
 
@@ -339,7 +342,8 @@ const FinanceEngine=(()=>{
     const openAccounts=accounts.filter(a=>!a.archived);
     const usable=openAccounts.filter(a=>!a.protected);
     const primaryId=Number(setting(settings,'primaryAccountId',0));
-    const primary=usable.find(a=>Number(a.id)===primaryId)||usable[0]||null;
+    const bankAccounts=usable.filter(a=>!isCashAccount(a));
+    const primary=bankAccounts.find(a=>Number(a.id)===primaryId)||bankAccounts[0]||usable.find(a=>Number(a.id)===primaryId)||usable[0]||null;
     // Wallets are interchangeable for budgeting; the primary account is only a payment default.
     const spending=primary;
     const budgetTotal=moneyRound(budgets.filter(b=>!b.archived)
@@ -363,9 +367,10 @@ const FinanceEngine=(()=>{
       const budgetReserved=0;
       const balance=moneyRound(a.balance);
       const free=a.protected?0:moneyRound(Math.max(0,balance-reservedDue-budgetReserved));
-      const shortfall=a.protected?0:moneyRound(Math.max(0,reservedDue+budgetReserved-balance));
+      const manual=isCashAccount(a);
+      const shortfall=a.protected||manual?0:moneyRound(Math.max(0,reservedDue+budgetReserved-balance));
       return{id:a.id,name:a.name||'Conto',kind:a.kind,protected:!!a.protected,balance,
-        reservedDue,budgetReserved,free,shortfall,dueItems,
+        reservedDue,budgetReserved,free,shortfall,dueItems,manual,
         availableForBudget:a.protected?0:Math.max(0,moneyRound(balance-reservedDue)),
         isPrimary:!!primary&&Number(a.id)===Number(primary.id),
         isSpending:!!spending&&Number(a.id)===Number(spending.id)};
@@ -399,12 +404,12 @@ const FinanceEngine=(()=>{
     const overallShortfall=Math.max(0,due-ordinary);
     const accountCoverage=available.accounts.filter(a=>!a.protected).map(a=>({
       accountId:a.id,accountName:a.name,due:a.reservedDue,balance:a.balance,
-      shortfall:Math.max(0,a.reservedDue-a.balance)
+      shortfall:a.shortfall
     }));
     const fundingShortfall=accountCoverage.reduce((s,a)=>s+a.shortfall,0);
     const primaryAccount=accounts.find(a=>Number(a.id)===Number(available.primaryAccountId));
     const primaryDue=available.primary?.reservedDue||0;
-    const primaryShortfall=Math.max(0,primaryDue-(available.primary?.balance||0));
+    const primaryShortfall=available.primary?.shortfall||0;
     const blockingShortfall=Math.max(overallShortfall,fundingShortfall);
     const budgetRemaining=available.totalBudget;
     const afterDue=Math.max(0,ordinary-due);
@@ -498,6 +503,6 @@ const FinanceEngine=(()=>{
     return{changed};
   }
 
-  return{norm,iso,parse,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
+  return{norm,iso,parse,isCashAccount,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceEngine;
