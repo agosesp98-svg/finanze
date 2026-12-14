@@ -57,4 +57,6 @@ assert.ok(html.includes('wedding.css?v='+v),'Wedding styles must ship in the app
 assert.ok(sw.includes('wedding.js?v=${V}'),'Offline cache must include wedding app');
 console.log('Finanze four-tab redesign and AI removal tests: OK');
 
-assert.ok(!nav.some(x=>x.includes('data-view="wedding"')));assert.ok(html.includes('id="goalWeddingShortcut"'));assert.ok(html.includes('data-open-salary-forecast'));assert.ok(html.includes('class="plan-fold"'));assert.ok(html.includes('aria-labelledby="sheetTitle"'));
+assert.ok(!nav.some(x=>x.includes('data-view="wedding"')));assert.ok(html.includes('id="goalWeddingShortcut"'));assert.ok(js.includes('data-open-salary-forecast'));assert.ok(html.includes('class="plan-fold"'));assert.ok(html.includes('aria-labelledby="sheetTitle"'));
+
+assert.ok(!html.includes('id="quickAdd"'));assert.ok(!html.includes('class="plan-quick-links"'));assert.ok(js.includes('plan-income-card'));assert.ok(js.includes('r.plannedOutflow'));
