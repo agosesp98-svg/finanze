@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const DB=require('../db.js');
 global.FinanceEngine=require('../engine.js');
 const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
-const tables={accounts:[{id:1,name:'Bank',balance:100},{id:2,name:'Wallet',balance:10}],budgets:[{id:1,name:'Food',spent:0}],movements:[],settings:[],commitments:[{id:1,name:'Service',amount:20,dueDate:'2027-01-15',active:true,recurring:true,cadence:'Mensile'}],expectedIncomes:[{id:1,name:'Client',amount:100,status:'pending'}],weddingProjects:[{id:'wedding-main',forecast:{incomes:{'2027-01':700}}}]};
+const tables={accounts:[{id:1,name:'Bank',balance:100},{id:2,name:'Wallet',balance:10}],budgets:[{id:1,name:'Food',spent:0}],movements:[],settings:[],liabilities:[],commitments:[{id:1,name:'Service',amount:20,dueDate:'2027-01-15',active:true,recurring:true,cadence:'Mensile'}],expectedIncomes:[{id:1,name:'Client',amount:100,status:'pending'}],weddingProjects:[{id:'wedding-main',forecast:{incomes:{'2027-01':700}}}]};
 let rejectNextAdd=false;
 global.indexedDB={open(){const req={result:{transaction(names){
   const staged=Object.fromEntries(names.map(k=>[k,clone(tables[k])]));
@@ -52,5 +52,30 @@ global.indexedDB={open(){const req={result:{transaction(names){
  await DB.applyIncremental(add);assert.equal(tables.commitments.length,2);assert.equal(tables.commitments[1].amount,12);
  await assert.rejects(()=>DB.applyIncremental({...add,patchId:'synthetic-add-duplicate'}));
  const forbidden={...patch,patchId:'synthetic-forbidden',operations:[{type:'account',id:1,balance:500}]};await assert.rejects(()=>DB.applyIncremental(forbidden));assert.deepEqual(tables.accounts,accounts);
+ // New linked payments: reverse exactly once, including generated next due.
+ const initial=clone(tables.accounts),due=clone(tables.commitments[1]);
+ await DB.payScheduledCommitment(due.id,1,12,now);
+ const payment=tables.movements.at(-1),next=tables.commitments.find(x=>x.generatedFromCommitmentId===due.id);
+ assert.ok(next);assert.equal(tables.accounts[0].balance,initial[0].balance-12);
+ await DB.undoLinkedPayment(payment.id);assert.deepEqual(tables.accounts,initial);
+ assert.deepEqual(tables.commitments.find(x=>x.id===due.id),due);assert.ok(!tables.commitments.some(x=>x.id===next.id));await assert.rejects(()=>DB.undoLinkedPayment(payment.id));
+ // Loan payment: restore loan state, schedule, and account together.
+ tables.liabilities.push({id:9,name:'Loan',monthly:10,installmentsRemaining:3,nextDueDate:'2027-01-15',recurrenceEnd:'2027-03-15'});
+ tables.commitments.push({id:90,name:'Loan',amount:10,dueDate:'2027-01-15',active:true,liabilityId:9,accountId:1});
+ const originalLoan=clone(tables.liabilities[0]);
+ await DB.payScheduledCommitment(90,1,10,now);
+ const loanPayment=tables.movements.at(-1);assert.equal(tables.liabilities[0].installmentsRemaining,2);
+ await DB.undoLinkedPayment(loanPayment.id);assert.deepEqual(tables.liabilities[0],originalLoan);assert.deepEqual(tables.accounts,initial);
+ assert.ok(!tables.commitments.some(x=>x.generatedFromCommitmentId===90));
+ // Wedding: preserve other suppliers, reverse only the exact last payment.
+ tables.weddingProjects[0].suppliers.push({id:'s',name:'Supplier',installments:[{id:'i',label:'Advance',gross:40,plannedMy:20,paidByMe:0}]});
+ const originalInstallment=clone(tables.weddingProjects[0].suppliers[1].installments[0]);
+ await DB.recordWeddingPayment('wedding-main','s','i',1,10,now);
+ const weddingPayment=tables.movements.at(-1);
+ await DB.recordWeddingPayment('wedding-main','s','i',1,5,now);
+ const later=tables.movements.at(-1);await assert.rejects(()=>DB.undoLinkedPayment(weddingPayment.id));
+ await DB.undoLinkedPayment(later.id);await DB.undoLinkedPayment(weddingPayment.id);
+ assert.deepEqual(tables.weddingProjects[0].suppliers[1].installments[0],originalInstallment);assert.deepEqual(tables.accounts,initial);
+ console.log('Atomic linked payment reversal, successor rollback and conflict protection: OK');
  console.log('Atomic quick entries, rollback, undo, linked-movement protection, incremental conflict and idempotence: OK');
 })().catch(err=>{console.error(err);process.exitCode=1});
