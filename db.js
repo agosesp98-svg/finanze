@@ -589,7 +589,7 @@ const FinanceDB=(()=>{
         const finish=b=>{
           accounts.put({...a,balance:Math.round((Number(a.balance||0)+(kind==='income'?sum:-sum))*100)/100});
           if(b)budgets.put({...b,spent:Math.round((Number(b.spent||0)+sum)*100)/100});
-          const add=movements.add({type:kind,date:input.date,title:String(input.title||'').trim()||(kind==='expense'?'Spesa':'Entrata'),amount:sum,accountId:aid,budgetId:b?.id??null,category:b?.name||String(input.category||'')});
+          const add=movements.add({type:kind,date:input.date,title:String(input.title||'').trim()||(kind==='expense'?'Spesa':'Entrata'),amount:sum,accountId:aid,budgetId:b?.id??null,category:b?.name||String(input.category||''),quickEntry:true,budgetCycle:input.budgetCycle||null});
           add.onsuccess=()=>{newId=add.result};
         };
         if(kind==='expense'&&bid!==null){budgets.get(bid).onsuccess=e=>{const b=e.target.result;if(!b||b.archived)return fail('Categoria non disponibile.');finish(b)}}else finish(null);
@@ -611,13 +611,74 @@ const FinanceDB=(()=>{
           const to=e.target.result;if(!to||to.archived)return fail('Conto di destinazione non disponibile.');
           accounts.put({...from,balance:Math.round((Number(from.balance||0)-sum)*100)/100});
           accounts.put({...to,balance:Math.round((Number(to.balance||0)+sum)*100)/100});
-          const add=movements.add({type:'transfer',date:input.date,title:'Trasferimento '+from.name+' → '+to.name,amount:sum,accountId:fromId,toAccountId:toId,category:'Trasferimento'});
+          const add=movements.add({type:'transfer',date:input.date,title:'Trasferimento '+from.name+' → '+to.name,amount:sum,accountId:fromId,toAccountId:toId,category:'Trasferimento',quickEntry:true});
           add.onsuccess=()=>{newId=add.result};
         };
       };
     });
   }
 
-  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer};
+  // Monetary corrections are deliberately limited to entries created by the
+  // new atomic quick-entry flow. Imported history may contain reconciliations.
+  function editableMovement(m,projects=[],all=[]){
+    if(!m||m.quickEntry!==true||!['expense','income','transfer'].includes(m.type))return false;
+    if(m.commitmentId!=null||m.liabilityId!=null||m.weddingProjectId||m.salaryGuide||m.expectedIncomeId!=null||m.goalId!=null)return false;
+    if(projects.some(p=>(p.suppliers||[]).some(s=>(s.installments||[]).some(i=>(i.paymentMovementIds||[]).some(id=>Number(id)===Number(m.id))))))return false;
+    // A later balance reconciliation supersedes older monetary history.
+    const accounts=[Number(m.accountId),Number(m.toAccountId)].filter(x=>x>0);
+    return !all.some(x=>x.type==='adjustment'&&accounts.includes(Number(x.accountId))&&Number(x.id)>Number(m.id));
+  }
+  async function reviseQuickMovement(id,changes=null){
+    id=Number(id);if(!Number.isInteger(id)||id<=0)throw Error('Movimento non valido.');
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['accounts','budgets','movements','settings','weddingProjects'],'readwrite');
+      const accounts=tx.objectStore('accounts'),budgets=tx.objectStore('budgets'),movements=tx.objectStore('movements');
+      let fault=null;
+      const fail=msg=>{fault=Error(msg);tx.abort()};
+      const round=n=>Math.round(Number(n)*100)/100;
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(fault||tx.error||Error('Correzione annullata.'));
+      movements.getAll().onsuccess=e=>{
+        const all=e.target.result,m=all.find(x=>Number(x.id)===id);
+        tx.objectStore('weddingProjects').getAll().onsuccess=e=>{
+          if(!editableMovement(m,e.target.result,all))return fail('Movimento collegato, storico o già riconciliato: correggilo dalla funzione originale.');
+          tx.objectStore('settings').getAll().onsuccess=e=>{
+            const settings=e.target.result,cycle=FinanceEngine.cycleStart(settings,new Date());
+            if(m.budgetId!=null&&m.budgetCycle!==cycle)return fail('Il budget di questa spesa appartiene a un ciclo chiuso.');
+            const n=changes?{...m,amount:round(changes.amount),accountId:Number(changes.accountId),title:String(changes.title||m.title).trim(),date:String(changes.date||m.date)}:null;
+            if(n){
+              if(!Number.isFinite(n.amount)||n.amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(n.date)||n.date>FinanceEngine.iso(new Date()))return fail('Controlla importo e data.');
+              if(m.type==='expense'){n.budgetId=changes.budgetId==null?null:Number(changes.budgetId);n.category=String(changes.category||'Da classificare');n.budgetCycle=cycle}
+              if(m.type==='transfer')n.toAccountId=Number(changes.toAccountId);
+              if(n.budgetId!=null&&FinanceEngine.cycleStart(settings,FinanceEngine.parse(n.date))!==cycle)return fail('Scegli una data nel ciclo di budget corrente.');
+              if(n.type==='transfer'&&n.accountId===n.toAccountId)return fail('Scegli due conti differenti.');
+            }
+            accounts.getAll().onsuccess=e=>{
+              const list=e.target.result,map=new Map(list.map(a=>[Number(a.id),a])),delta=new Map();
+              function apply(x,sign){
+                const add=(a,v)=>delta.set(Number(a),round((delta.get(Number(a))||0)+v));
+                add(x.accountId,sign*(x.type==='income'?x.amount:-x.amount));
+                if(x.type==='transfer')add(x.toAccountId,sign*x.amount);
+              }
+              apply(m,-1);if(n)apply(n,1);
+              for(const [aid,d] of delta){const a=map.get(aid);if(!a||a.archived||!Number.isFinite(d)||round(Number(a.balance||0)+d)<0)return fail('Saldo insufficiente o portafoglio non disponibile per la correzione.')}
+              budgets.getAll().onsuccess=e=>{
+                const bs=new Map(e.target.result.map(b=>[Number(b.id),b])),bd=new Map();
+                if(m.budgetId!=null)bd.set(Number(m.budgetId),-Number(m.amount));
+                if(n?.budgetId!=null)bd.set(Number(n.budgetId),(bd.get(Number(n.budgetId))||0)+n.amount);
+                for(const [bid,d] of bd){const b=bs.get(bid);if(!b||b.archived||round(Number(b.spent||0)+d)<0)return fail('Budget non disponibile o già rettificato.')}
+                if(n?.budgetId!=null)n.category=bs.get(Number(n.budgetId)).name;
+                for(const [aid,d] of delta){const a=map.get(aid);accounts.put({...a,balance:round(Number(a.balance||0)+d)})}
+                for(const [bid,d] of bd){const b=bs.get(bid);budgets.put({...b,spent:round(Number(b.spent||0)+d)})}
+                if(n)movements.put(n);else movements.delete(id);
+              };
+            };
+          };
+        };
+      };
+    });
+  }
+
+  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceDB;
