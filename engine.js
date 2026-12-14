@@ -216,6 +216,19 @@ const FinanceEngine=(()=>{
     return{start:iso(new Date(year,month-1,day,12)),end:iso(new Date(year,month,day,12)),day};
   }
 
+  // One editable salary forecast. Older backups keep their original wedding table
+  // as a read-only fallback until the first edit; no balance is changed.
+  function salaryForecastMap(snapshot={}){
+    const legacy=snapshot.weddingProjects?.find(p=>p.id==='wedding-main')?.forecast?.incomes||{};
+    const stored=setting(snapshot.settings||[],'salaryForecastByMonth',{});
+    return {...legacy,...(stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{})};
+  }
+  function projectedIncome(snapshot,key){
+    const plan=snapshot.useSalaryForecast===false?{}:salaryForecastMap(snapshot);
+    const n=Number(plan[key]);
+    return Object.prototype.hasOwnProperty.call(plan,key)&&Number.isFinite(n)&&n>=0?n:Number(setting(snapshot.settings||[],'salaryNet',0)||0);
+  }
+
   function monthBreakdown(snapshot,key,now=new Date()){
     const {budgets=[],liabilities=[],commitments=[],settings=[],goals=[]}=snapshot;
     const date=parse(key+'-01')||now;
@@ -225,7 +238,7 @@ const FinanceEngine=(()=>{
       .map(b=>({kind:'budget',id:b.id,name:b.name,
         amount:key===currentKey?Math.max(0,budgetTarget(b)-Number(b.spent||0)):budgetTarget(b)}));
     const budgetTotal=budgetItems.reduce((s,x)=>s+x.amount,0);
-    const scheduled=scheduledCommitments(commitments,parse(start),3,liabilities);
+    const scheduled=[...scheduledCommitments(commitments,parse(start),3,liabilities),...(snapshot.excludeWeddingObligations?[]:weddingObligations(snapshot.weddingProjects||[]))];
     const pending=scheduled.filter(x=>!x.archived&&x.active!==false&&!x.paidDate
       &&x.dueDate>=start&&x.dueDate<end);
     const toItem=x=>({id:x.id??x.sourceCommitmentId??x.liabilityId,name:x.name,
@@ -252,7 +265,7 @@ const FinanceEngine=(()=>{
       :[];
     const overdueTotal=overdueItems.filter(x=>!x.fundedByGoal).reduce((s,x)=>s+x.amount,0);
     const fixedTotal=rateTotal+recurringTotal+oneOffTotal+overdueTotal;
-    const salaryNet=Number(setting(settings,'salaryNet',0)||0);
+    const salaryNet=projectedIncome(snapshot,key);
     const plannedOutflow=budgetTotal+fixedTotal;
     const capacity=Math.max(0,salaryNet-plannedOutflow);
     const goal=primaryGoal(goals,date),goalNeed=goal?goalStats(goal,date).monthly:null;
@@ -517,6 +530,6 @@ const FinanceEngine=(()=>{
     return{changed};
   }
 
-  return{norm,iso,parse,isCashAccount,weddingObligations,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
+  return{norm,iso,parse,isCashAccount,weddingObligations,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceEngine;
