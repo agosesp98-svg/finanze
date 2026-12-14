@@ -67,6 +67,8 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',2)).balance)===100);
   assert.equal((await ledger()).length,0);
   // No change to financial reserve when snoozing.
+  // Database commits precede asynchronous UI refresh; wait for its settled value.
+  await page.waitForFunction(()=>document.querySelector('#spendValue').textContent===new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(1060));
   const before=await page.locator('#spendValue').textContent();
   await page.locator('#homeActivityList [data-snooze-activity^="commitment:1:"]').click();
   await page.waitForFunction(()=>!document.querySelector('#homeActivityList [data-pay-commitment="1"]'));
