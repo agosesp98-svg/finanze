@@ -30,7 +30,7 @@ function calc(s,amount,sourceId,spendingId,at=new Date()){
  const {start,end}=salaryWindow(s.settings,at);
  // Review the whole requested window (previous 10th to next 10th).
  // Active unpaid overdue items remain due; inactive/paid records never reserve cash.
- const due=FinanceEngine.scheduledCommitments(s.commitments,at,3,s.liabilities)
+ const due=[...FinanceEngine.scheduledCommitments(s.commitments,at,3,s.liabilities),...FinanceEngine.weddingObligations(s.weddingProjects)]
    .filter(x=>x.dueDate>=start&&x.dueDate<end&&x.active!==false&&!x.archived
      &&!x.paidDate&&!x.fundedByGoal);
  const byAccount=new Map(), seen=new Set();
@@ -38,9 +38,9 @@ function calc(s,amount,sourceId,spendingId,at=new Date()){
   const key=[item.liabilityId||item.liabilityKey||item.sourceCommitmentId||item.id||item.name,item.dueDate,item.amount].join('|');
   if(seen.has(key))continue;seen.add(key);
   const linked=s.liabilities.find(l=>String(l.id)===String(item.liabilityId)||item.liabilityKey&&l.scheduleKey===item.liabilityKey);
-  const id=Number(item.accountId||linked?.accountId||source.id);
+  const id=item.wedding?0:Number(item.accountId||linked?.accountId||source.id);
   const account=accounts.find(a=>Number(a.id)===id);
-  const record=byAccount.get(id)||{name:account?.name||source.name,amount:0,id,manual:FinanceEngine.isCashAccount(account)};
+  const record=byAccount.get(id)||{name:item.wedding?'Matrimonio':account?.name||source.name,amount:0,id,manual:item.wedding||FinanceEngine.isCashAccount(account)};
   record.amount=round(record.amount+Number(item.amount||0));byAccount.set(id,record);
  }
  // Only actual unpaid dated obligations count. A generic calendar-month fixed
@@ -121,7 +121,7 @@ function renderInstructions(plan){
 async function render(){
  const host=$('salaryGuide');if(!host)return;
  const s=await snapshot(),accounts=s.accounts.filter(x=>!x.archived&&!x.protected);
- const salary=Number(setting(s.settings,'salaryNet',0));
+ const salary=FinanceEngine.projectedIncome(s,FinanceEngine.cycleStart(s.settings,new Date()).slice(0,7));
  const incomes=s.movements.filter(x=>x.type==='income'&&x.salaryGuide===true).sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.id)-Number(a.id));
  const newest=incomes[0];
  const summaryMeta=$('salaryGuideSummaryMeta');
