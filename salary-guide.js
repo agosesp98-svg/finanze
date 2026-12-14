@@ -35,7 +35,7 @@ function calc(s,amount,sourceId,spendingId,at=new Date()){
      &&!x.paidDate&&!x.fundedByGoal);
  const byAccount=new Map(), seen=new Set();
  for(const item of due){
-  const key=[item.liabilityId||item.liabilityKey||item.sourceCommitmentId||item.id||item.name,item.dueDate,item.amount].join('|');
+  const key=item.wedding?['wedding',item.projectId,item.supplierId,item.installmentId].join('|'):[item.liabilityId||item.liabilityKey||item.sourceCommitmentId||item.id||item.name,item.dueDate,item.amount].join('|');
   if(seen.has(key))continue;seen.add(key);
   const linked=s.liabilities.find(l=>String(l.id)===String(item.liabilityId)||item.liabilityKey&&l.scheduleKey===item.liabilityKey);
   const id=item.wedding?0:Number(item.accountId||linked?.accountId||source.id);
@@ -132,7 +132,7 @@ async function render(){
  select('salaryGuideAccount',accounts,setting(s.settings,'primaryAccountId',accounts[0]?.id));
  const daily=accounts.find(x=>/postepay|poste pay|prepagat/i.test(x.name+' '+(x.kind||'')));
 
- const amount=$('salaryGuideAmount');if(!amount.value&&salary>0)amount.value=String(salary);
+ const amount=$('salaryGuideAmount'),cycle=FinanceEngine.cycleStart(s.settings,new Date()).slice(0,7);if((!amount.value||amount.dataset.cycle!==cycle)&&salary>=0)amount.value=String(salary);amount.dataset.cycle=cycle;
  $('salaryGuideSubmit').disabled=!accounts.length;
  $('salaryGuideEmpty').hidden=!!accounts.length;
  if(newest){
