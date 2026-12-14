@@ -31,7 +31,7 @@
       <div class="brand">Finanze</div>
       <div class="top-actions">
         <button id="settingsBtn" class="icon-button" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21h-4v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H3v-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.1v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg></button>
-        <button id="quickAdd" class="icon-button primary" type="button" aria-label="Aggiungi movimento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+
       </div>
     </header>
 
@@ -127,21 +127,15 @@
 
       <section id="view-plan" class="view" aria-labelledby="planTitle">
         <div class="page-head clear-page-head"><div><h1 id="planTitle">Piano</h1><p>Scadenze, rate e budget del tuo ciclo.</p></div></div>
-        <section class="plan-overview" aria-label="Riepilogo ciclo stipendio">
+        <section class="plan-overview" aria-label="Prossimo stipendio">
           <div id="planSummary" class="plan-summary"></div>
-          <div class="plan-quick-links">
-            <button type="button" data-open-salary-forecast>Previsioni stipendio <span aria-hidden="true">›</span></button>
-            <button type="button" data-jump-loans>Gestisci finanziamenti <span aria-hidden="true">›</span></button>
-            <button type="button" data-plan-jump="scheduledSection">Uscite programmate <span aria-hidden="true">›</span></button>
-            <button type="button" data-view="wedding">Piano matrimonio <span aria-hidden="true">›</span></button>
-          </div>
         </section>
-        <details class="plan-fold" id="forecastFold"><summary>Previsioni dei prossimi mesi</summary><section id="forecastSection" class="plan-section" aria-labelledby="forecastSectionTitle">
-          <div class="section-title clean-section-title"><div><h2 id="forecastSectionTitle">Prossimi cicli</h2><p>Dal 10 al 9 del mese seguente, se l'accredito è il 10</p></div><span>6 mesi</span></div>
+        <details class="plan-fold" id="forecastFold"><summary>Previsioni mensili</summary><section id="forecastSection" class="plan-section" aria-labelledby="forecastSectionTitle">
+          <p id="forecastSectionTitle" class="plan-forecast-caption">Prossimi 6 cicli di stipendio · importi stimati</p>
           <div id="projectionList" class="projection"></div>
         </section>
         </details><details class="plan-fold" id="loanFold"><summary>Finanziamenti</summary><section id="loanManagement" class="plan-section" aria-labelledby="loanManagementTitle">
-          <div class="section-title clean-section-title loan-section-heading"><h2 id="loanManagementTitle" tabindex="-1">Rate e finanziamenti</h2><span class="loan-heading-meta" id="loanCount">Scadenze e rate</span></div>
+          <div class="section-title clean-section-title loan-section-heading"><h2 id="loanManagementTitle" tabindex="-1" class="visually-hidden">Rate e finanziamenti</h2><span class="loan-heading-meta" id="loanCount">Scadenze e rate</span></div>
           <div id="liabilityList" class="list-card"></div>
           <details id="excludedLoansDetails" class="excluded-loans" hidden>
             <summary id="excludedLoansSummary">Finanziamenti esclusi</summary>
