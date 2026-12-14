@@ -133,3 +133,10 @@ assert.equal(Engine.parseQuickEntry('10 euro e 20 euro',phraseSnapshot).amount,n
 assert.equal(Engine.parseQuickEntry('€ 1.234,56',phraseSnapshot).amount,null);
 assert.equal(Engine.parseQuickEntry('20 euro Bank e contanti',phraseSnapshot).accountId,null);
 console.log('Local shorthand and ambiguity checks: OK');
+
+const alertSnapshot={accounts:[{id:1,name:'Bank',balance:500}],commitments:[{id:1,name:'Service',amount:25,accountId:1,active:true,dueDate:'2026-11-15',recurrenceEnd:'2026-11-19'}],settings:[{key:'salaryNet',value:900}]};
+const alerts=Engine.activityReminders(alertSnapshot,now);assert.equal(alerts.length,3);
+const deferred={...alertSnapshot,settings:[...alertSnapshot.settings,{key:'activitySnoozes',value:{'commitment:1:2026-11-15':'2026-11-14'}}]};
+assert.equal(Engine.activityReminders(deferred,now).length,2);money(Engine.accountAvailability(deferred,now).totalReserved,25);assert.ok(Engine.activityReminders(deferred,new Date(2026,10,14,12)).some(a=>a.kind==='payment'));
+const received={...alertSnapshot,movements:[{type:'income',date:'2026-11-11',category:'Stipendio',amount:900}]};assert.ok(!Engine.activityReminders(received,now).some(a=>a.kind==='salary'));
+console.log('Contextual reminders and snooze without financial changes: OK');
