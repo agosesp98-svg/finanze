@@ -128,3 +128,10 @@
 :where(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 .tabbar .tab{min-height:44px}.tabbar .tab span{font-size:11px;opacity:1;max-height:none;transform:none}
 @media(max-width:350px){.tabbar .tab span{font-size:10px}.attention-action{padding:12px}}
+
+/* Fast confirmations and reversible ledger entries. */
+.payment-preview{display:grid;gap:6px;border:1px solid var(--separator);border-radius:17px;padding:18px;background:var(--surface-solid)}
+.payment-preview strong{font-size:30px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.payment-preview small,.payment-preview span{color:var(--secondary);font-size:13px;line-height:1.4}
+.payment-fields{border:1px solid var(--separator);border-radius:14px;padding:0 12px}.payment-fields summary{font-weight:650;font-size:14px;min-height:44px;padding:12px 0;cursor:pointer}.payment-fields[open]{padding-bottom:12px}.payment-fields .field{margin-bottom:10px}
+#toast.show{display:flex;align-items:center;justify-content:center;gap:12px;max-width:calc(100% - 24px);width:max-content;white-space:normal;pointer-events:auto}
+.toast-undo{font:inherit;font-weight:700;color:inherit;background:transparent;border:1px solid currentColor;border-radius:10px;min-height:44px;padding:7px 12px;cursor:pointer;flex:none}
