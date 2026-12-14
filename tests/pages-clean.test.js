@@ -10,7 +10,7 @@ assert.ok(v,'App release version must be defined');
 assert.ok(html.includes('pages-clean.css?v='+v),'New page styling must be shipped');
 assert.ok(sw.includes("const V='"+v+"'"),'App and worker versions must match');
 const nav=html.match(/<button class="tab(?: active)?" type="button" data-view="([^"]+)"/g)||[];
-assert.equal(nav.length,5,'App should have five tabs, including Matrimonio');
+assert.equal(nav.length,4,'Four primary tabs; wedding is a goal subpage');
 for(const view of ['today','movements','plan','wedding','goals']){
   assert.ok(html.includes('id="view-'+view+'"'),view+' must be accessible');
 }
@@ -49,10 +49,12 @@ for(const id of ['goalTotalSaved','goalTotalRemaining','goalCapacity','goalsCoun
 }
 assert.ok(js.includes("data-contribute"),'Goal deposit action must remain');
 assert.ok(js.includes("data-goal"),'Goal edit action must remain');
-assert.ok(weddingCss.includes('grid-template-columns:repeat(5,minmax(0,1fr))'),
-  'Bottom navigation must support five responsive columns');
+assert.ok(weddingCss.includes('grid-template-columns:repeat(4,minmax(0,1fr))'),
+  'Bottom navigation must support four responsive columns');
 
 assert.ok(html.includes('wedding.js?v='+v),'Wedding JS must ship in the app');
 assert.ok(html.includes('wedding.css?v='+v),'Wedding styles must ship in the app');
 assert.ok(sw.includes('wedding.js?v=${V}'),'Offline cache must include wedding app');
-console.log('Finanze five-tab redesign and AI removal tests: OK');
+console.log('Finanze four-tab redesign and AI removal tests: OK');
+
+assert.ok(!nav.some(x=>x.includes('data-view="wedding"')));assert.ok(html.includes('id="goalWeddingShortcut"'));assert.ok(html.includes('data-open-salary-forecast'));assert.ok(html.includes('class="plan-fold"'));assert.ok(html.includes('aria-labelledby="sheetTitle"'));
