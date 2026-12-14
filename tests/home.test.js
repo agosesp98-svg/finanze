@@ -27,7 +27,7 @@ assert.ok(app.includes("availability.spendingAvailable"),
   'Daily spending must show the pooled margin');
 assert.ok(app.includes("FinanceEngine.monthBreakdown(state,currentCycle,now)"),
   'Home bills must come from the salary cycle, not a calendar-month estimate');
-assert.ok(app.includes('dues.slice(0,3)'),'Home should show only the first three bills');
+assert.ok(app.includes('dues.slice(0,4)'),'Home should show only the first four bills');
 assert.ok(!app.includes('function renderMonthCard('),'The redundant month card should be removed');
 assert.ok(salary.includes("finanze.salaryGuide.open"),
   'Salary form expansion should be remembered during the session');
@@ -40,3 +40,5 @@ assert.ok(css.includes('.home-salary>summary'),'Salary action requires accessibl
 console.log('Finanze focused Home UI tests: OK');
 
 assert.ok(app.includes('availability.liquid'));assert.ok(app.includes('availability.margin'));assert.ok(home.includes('home-quick-actions'));assert.ok(!home.includes('id="salaryGuideSpend"'));
+
+assert.ok(home.includes('id="homeSalaryAttention"'));assert.ok(home.includes('id="homeWeddingShortcut"'));assert.ok(app.includes('data-wedding-pay'));assert.ok(app.includes('data-pay-commitment'));
