@@ -248,10 +248,33 @@ const FinanceEngine=(()=>{
     else if(bs.length>1||cs.length>1)notes.push('Scegli la categoria corretta.');
     let title=raw.replace(/(?:€\s*\d+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?\s*(?:€|euro\b))/gi,' ').replace(/^\s*(?:ho\s+)?(?:speso|pagato|ricevuto|incassato)\s*/i,'').replace(/\s+/g,' ').trim();
     if(token&&!matches.length)title=title.replace(token,'').trim();
-    if(found.length===1){const name=found[0].name;const escaped=name.replace(/[.*+?^\x24{}()|[\]\\]/g,'\\  function salaryForecastMap(snapshot={}){');title=title.replace(new RegExp('\\b(?:in|con|su|da)\\s+'+escaped+'\\b','i'),'').trim()}
+    if(found.length===1){const name=found[0].name;const escaped=name.replace(/[.*+?^\x24{}()|[\]\\]/g,'\\$&');title=title.replace(new RegExp('\\b(?:in|con|su|da)\\s+'+escaped+'\\b','i'),'').trim()}
     title=title.replace(/^(?:di|per)\s+/i,'').replace(/\s+(?:di|per|in|con|su|da)$/i,'').trim();
     result.title=title?title[0].toUpperCase()+title.slice(1):'';
     return result;
+  }
+
+  function activityReminders(snapshot={},now=new Date()){
+    const settings=snapshot.settings||[],today=iso(now),availability=accountAvailability(snapshot,now);
+    const snoozes=setting(settings,'activitySnoozes',{})||{};
+    const plus=n=>{const d=new Date(now);d.setDate(d.getDate()+n);return iso(d)};
+    const result=[];
+    const add=a=>{if(!(typeof snoozes[a.key]==='string'&&snoozes[a.key]>today))result.push(a)};
+    const cycle=cycleStart(settings,now),late=setting(settings,'salaryDelayedTo','');
+    const due=late&&late.slice(0,7)===cycle.slice(0,7)?late:cycle;
+    const received=(snapshot.movements||[]).some(m=>m.type==='income'&&m.date>=cycle&&m.date<=today&&(m.salaryGuide===true||norm(m.category)==='stipendio'||/^(stipendio|cedolino|tredicesima|quattordicesima)\b/.test(norm(m.title))));
+    if(!received&&today>=due&&projectedIncome(snapshot,cycle.slice(0,7))>0)add({key:'salary:'+cycle,kind:'salary',title:'Hai ricevuto lo stipendio?',detail:'Conferma l’accredito quando arriva.',date:due,priority:0});
+    for(const x of availability.obligations){
+      if(x.dueDate>plus(3)||x.projected)continue;
+      const identity=x.wedding?'wedding:'+x.supplierId+':'+x.installmentId:'commitment:'+x.id;
+      if(!x.wedding&&!x.id)continue;
+      add({key:identity+':'+x.dueDate,kind:x.wedding?'wedding':'payment',title:x.name,detail:x.dueDate<today?'Scadenza da verificare':x.dueDate===today?'In scadenza oggi':'In scadenza a breve',date:x.dueDate,amount:x.amount,priority:x.dueDate<=today?1:2,id:x.id,supplierId:x.supplierId,installmentId:x.installmentId,estimated:!!x.estimated});
+    }
+    for(const c of snapshot.commitments||[]){
+      if(c.archived||c.active===false||c.paidDate||!c.recurrenceEnd||c.recurrenceEnd<today||c.recurrenceEnd>plus(7)||c.liabilityId!=null||c.liabilityKey)continue;
+      add({key:'end:'+c.id+':'+c.recurrenceEnd,kind:'end',id:c.id,title:'Termina '+c.name,detail:'Verifica l’ultima scadenza e l’eventuale rinnovo.',date:c.recurrenceEnd,priority:3});
+    }
+    return result.sort((a,b)=>a.priority-b.priority||a.date.localeCompare(b.date)||a.key.localeCompare(b.key));
   }
 
   function salaryForecastMap(snapshot={}){
@@ -566,6 +589,6 @@ const FinanceEngine=(()=>{
     return{changed};
   }
 
-  return{norm,iso,parse,isCashAccount,weddingObligations,parseQuickEntry,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
+  return{norm,iso,parse,isCashAccount,weddingObligations,parseQuickEntry,activityReminders,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceEngine;
