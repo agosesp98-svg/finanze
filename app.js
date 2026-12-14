@@ -64,15 +64,19 @@ const FinanceApp=(()=>{
       banner.innerHTML='<span class="status-dot"></span><span>'+message+' Controlla prima di spendere.</span>';
     }
     $('#spendCard').classList.remove('danger');
-    $('#spendLabel').textContent='Disponibile fino allo stipendio';
+    $('#spendLabel').textContent='Puoi spendere fino al '+dateLong.format(parse(availability.salary));
     $('#spendValue').textContent=money(availability.spendingAvailable);
     $('#spendDaily').textContent='Saldo '+money(availability.liquid);
     $('#spendDays').textContent='Impegni '+money(availability.totalReserved);
     $('#spendDays').classList.toggle('negative',availability.margin<0);
     $('#homeSpendingValue').textContent=money(availability.totalBudget);
-    $('#homeSpendingNote').textContent=availability.margin<0
-      ?'Mancano '+money(-availability.margin)+' per coprire le scadenze. Il saldo resta utilizzabile, ma non è libero.'
-      :'Margine se rispetti il budget: '+money(availability.margin-availability.totalBudget);
+    const budgetGap=availability.totalBudget-availability.spendingAvailable;
+    const budgetNote=$('#homeSpendingNote');
+    budgetNote.classList.toggle('budget-warning',budgetGap>0||availability.margin<0);
+    budgetNote.textContent=availability.margin<0
+      ?'Mancano '+money(-availability.margin)+' per coprire gli impegni.'
+      :budgetGap>0?'Riduci le spese previste di '+money(budgetGap)+' per restare nella disponibilità.'
+      :'Se rispetti il budget, ti restano '+money(availability.spendingAvailable-availability.totalBudget)+'.';
     $('#homePayday').textContent='Prossimo stipendio previsto: '+dueLabel(availability.salary)+' · '+money(FinanceEngine.projectedIncome(state,availability.salary.slice(0,7)));
     const currentCycle=FinanceEngine.cycleStart(state.settings,now).slice(0,7);
     const breakdown=FinanceEngine.monthBreakdown(state,currentCycle,now);
@@ -246,14 +250,7 @@ const FinanceApp=(()=>{
     const lastDate=parse(b.cycleEnd);lastDate.setDate(lastDate.getDate()-1);
     const cycleLabel=dueLabel(b.cycleStart)+' – '+dueLabel(FinanceEngine.iso(lastDate));
     $('#planSummary').innerHTML=
-      '<div class="clean-plan-cycle"><small>DISPONIBILITÀ REALE</small><strong>Fino al '+esc(dueLabel(available.salary))+'</strong></div>'+
-      '<div class="clean-plan-kpis">'+
-        '<div><small>Liquidità totale</small><strong>'+money(available.liquid)+'</strong></div>'+
-        '<div><small>Margine dopo gli impegni</small><strong>'+money(available.margin)+'</strong></div>'+
-      '</div>'+
-      '<div class="clean-plan-breakdown"><span>Impegni da riservare '+money(available.totalReserved)+'</span>'+
-        '<span>Budget residuo '+money(available.totalBudget)+' (non vincolato)</span></div>'+
-      '<p class="clean-plan-hint">Sono saldi attuali dopo gli impegni non pagati. I prossimi cicli qui sotto sono invece previsioni basate sullo stipendio.</p>';
+      '<button class="plan-income-card" type="button" data-open-salary-forecast><span><small>Prossimo stipendio · '+esc(dueLabel(available.salary))+'</small><strong>'+money(FinanceEngine.projectedIncome(state,available.salary.slice(0,7)))+'</strong><small>Importo netto previsto</small></span><span class="plan-income-edit">Modifica ›</span></button>';
 
     $('#budgetList').innerHTML=state.budgets.some(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0)?state.budgets.filter(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0).map(b=>{const target=FinanceEngine.budgetTarget(b),ceiling=FinanceEngine.budgetCeiling(b),spent=Number(b.spent||0),pct=target?spent/target*100:0,cls=spent>ceiling?'danger':spent>target?'over':'';return `<button class="budget-row ${cls}" data-budget="${b.id}" type="button"><div class="budget-top"><b>${esc(b.name)}</b><strong>${money(Math.max(0,target-spent))}</strong></div><div class="budget-sub"><span>Speso ${money(spent)} su ${money(target)}</span><span>${Math.round(pct)}%</span></div><div class="progress blue"><i style="width:${clamp(pct,0,100)}%"></i></div></button>`}).join(''):'<div class="empty">Nessun budget.</div>';
     const allScheduled=FinanceEngine.scheduledCommitments(state.commitments,now,6,state.liabilities);
@@ -312,15 +309,14 @@ const FinanceApp=(()=>{
     host.innerHTML=months.map(r=>{
       const dates=[...r.rateItems,...r.recurringItems,...r.oneOffItems,...r.overdueItems]
         .filter(x=>!x.fundedByGoal);
-      const sum=Number(r.fixed||0)+Number(r.monthlyBudget||0);
+      const sum=Number(r.plannedOutflow||0);
       const period=dueLabel(r.cycleStart)+' – '+dueLabel(endInclusive(r.cycleEnd));
       return '<div class="projection-row clean-projection-row">'+
         '<div class="clean-projection-title"><b>'+esc(monthFmt.format(r.date))+'</b>'+
-        '<small>'+esc(period)+' · Entrata stimata '+money(r.salaryNet)+'</small></div>'+
-        '<div class="clean-projection-money"><small>Margine stimato</small><strong>'+
+        '<small>Entrate '+money(r.salaryNet)+'</small><small>Uscite e budget '+money(sum)+'</small></div>'+
+        '<div class="clean-projection-money"><small>Margine stimato</small><strong class="'+(r.capacity<0?'negative':'')+'">'+
           (r.salaryNet?money(r.capacity):'—')+'</strong></div>'+
-        '<div class="clean-projection-foot"><span>'+dates.length+' '+(dates.length===1?'scadenza':'scadenze')+
-        ' · Uscite e budget '+money(sum)+'</span><span>Dettaglio ›</span></div></div>';
+        '<div class="clean-projection-foot"><span>'+esc(period)+'</span><span>Dettaglio</span></div></div>';
     }).join('');
   }
 
