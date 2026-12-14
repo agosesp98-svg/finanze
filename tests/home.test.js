@@ -41,4 +41,6 @@ console.log('Finanze focused Home UI tests: OK');
 
 assert.ok(app.includes('availability.liquid'));assert.ok(app.includes('availability.margin'));assert.ok(home.includes('home-quick-actions'));assert.ok(!home.includes('id="salaryGuideSpend"'));
 
-assert.ok(home.includes('id="homeSalaryAttention"'));assert.ok(home.includes('id="homeWeddingShortcut"'));assert.ok(app.includes('data-wedding-pay'));assert.ok(app.includes('data-pay-commitment'));
+assert.ok(home.includes('id="homeActivities"'));assert.ok(home.includes('id="homeWeddingShortcut"'));assert.ok(app.includes('data-wedding-pay'));assert.ok(app.includes('data-pay-commitment'));
+
+assert.ok(home.includes('id="homeActivityList"'));assert.ok(app.includes('data-snooze-activity'));assert.ok(html.includes('id="incrementalFileInput"'));assert.ok(app.includes('FinanceDB.applyIncremental'));
