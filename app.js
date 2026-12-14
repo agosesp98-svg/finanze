@@ -371,7 +371,7 @@ const FinanceApp=(()=>{
     const fill=()=>{
       const raw=$('#quickPhrase').value.trim();if(!raw)return;
       const p=FinanceEngine.parseQuickEntry(raw,state);
-      if(p.amount!=null)$('#mvAmount').value=String(p.amount);
+      $('#mvAmount').value=p.amount!=null?String(p.amount):'';
       if(p.accountId!=null)$('#mvAccount').value=String(p.accountId);
       if(isExpense&&p.budgetId!=null)$('#mvCategory').value='budget:'+p.budgetId;
       else if(isExpense&&p.category)$('#mvCategory').value='custom:'+encodeURIComponent(p.category);
