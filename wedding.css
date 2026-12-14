@@ -72,9 +72,9 @@
 .wedding-dialog-head h2{font-size:19px;line-height:1.2;margin:0;letter-spacing:-.025em}
 .wedding-dialog-head button{height:36px;width:36px;border:0;background:var(--surface-solid);color:var(--text);border-radius:50%;font-size:24px}
 .wedding-panel .secondary-button{margin:8px 5px 0 0}
-.tabbar{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabbar{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:380px){
- .tabbar .tab span{font-size:9px}
+ .tabbar .tab span{font-size:11px}
  .wedding-stat{padding:12px 9px}
  .wedding-stat strong{font-size:18px}
  .wedding-tabbar button{font-size:10px}
@@ -115,3 +115,16 @@
 .wedding-capacity .wedding-capacity-warning{color:var(--red);font-weight:650;margin-top:12px}
 .wedding-capacity-details{margin-top:14px;border-top:1px solid var(--separator);padding-top:12px}
 .wedding-capacity-details>summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--text);padding:4px 0 10px}
+
+/* Finanze 2: clear hierarchy and progressive disclosure. */
+.attention-action{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:var(--surface-solid);color:var(--text);border:1px solid var(--separator);border-radius:18px;padding:15px 16px;margin:12px 0;min-height:64px;font:inherit;cursor:pointer}
+.attention-action[hidden]{display:none}
+.attention-action span:first-child{min-width:0;display:grid;gap:5px}
+.attention-action b{font-size:15px;line-height:1.35}.attention-action small{color:var(--secondary);font-size:13px;line-height:1.45;overflow-wrap:anywhere}.attention-action span:last-child{flex-shrink:0}
+.plan-fold{border:1px solid var(--separator);border-radius:18px;background:var(--surface-solid);padding:0 15px;margin:12px 0;overflow:hidden}
+.plan-fold>summary{font-size:15px;font-weight:700;min-height:54px;padding:16px 0;cursor:pointer;line-height:1.4}
+#view-plan .plan-fold>.plan-section{margin:0 0 16px;scroll-margin-top:calc(80px + var(--safe-top))}
+#view-today .home-due-row{min-height:58px}#view-today .home-due-row .row-copy span{font-size:12px;line-height:1.4}
+:where(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.tabbar .tab{min-height:44px}.tabbar .tab span{font-size:11px;opacity:1;max-height:none;transform:none}
+@media(max-width:350px){.tabbar .tab span{font-size:10px}.attention-action{padding:12px}}
