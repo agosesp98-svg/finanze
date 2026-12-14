@@ -39,7 +39,8 @@ function calc(s,amount,sourceId,spendingId,at=new Date()){
   if(seen.has(key))continue;seen.add(key);
   const linked=s.liabilities.find(l=>String(l.id)===String(item.liabilityId)||item.liabilityKey&&l.scheduleKey===item.liabilityKey);
   const id=Number(item.accountId||linked?.accountId||source.id);
-  const record=byAccount.get(id)||{name:accounts.find(a=>Number(a.id)===id)?.name||source.name,amount:0,id};
+  const account=accounts.find(a=>Number(a.id)===id);
+  const record=byAccount.get(id)||{name:account?.name||source.name,amount:0,id,manual:FinanceEngine.isCashAccount(account)};
   record.amount=round(record.amount+Number(item.amount||0));byAccount.set(id,record);
  }
  // Only actual unpaid dated obligations count. A generic calendar-month fixed
@@ -95,7 +96,7 @@ function calc(s,amount,sourceId,spendingId,at=new Date()){
 function renderInstructions(plan){
  const host=$('salaryGuideResults');if(!host)return;
  const allocations=plan.goals.map(g=>'<li><span>Accantona per '+esc(g.name)+'</span><strong>'+money(g.amount)+'</strong></li>').join('');
- const targets=plan.due.filter(x=>x.id!==Number(plan.source.id)&&x.amount>0)
+ const targets=plan.due.filter(x=>!x.manual&&x.id!==Number(plan.source.id)&&x.amount>0)
   .map(x=>'<li><span>Verifica copertura addebiti su '+esc(x.name)+'</span><strong>'+money(x.amount)+'</strong></li>').join('');
  const dueDetails=plan.dueItems.map(x=>'<li><span>'+esc(x.name)+' · '+esc(duePretty(x.date))+(x.estimated?' · stimata':'')+'</span><strong>'+money(x.amount)+'</strong></li>').join('');
  const loanAudit=plan.audit.map(l=>'<li><span>'+esc(l.name)+'<small class="salary-guide-reason">'+esc(l.status)+(l.next?' · prossima '+esc(duePretty(l.next)):'')+'</small></span><strong>'+((l.covered&&l.monthly>0)?money(l.monthly):'—')+'</strong></li>').join('');
@@ -104,7 +105,7 @@ function renderInstructions(plan){
  host.innerHTML='<div class="salary-guide-status" role="status">Ripartizione indicativa dello stipendio di '+money(plan.available)+'.</div>'+
   '<p class="salary-guide-note">Periodo verificato: '+esc(duePretty(plan.start))+' → '+esc(duePretty(plan.end))+' (escluso il giorno finale). Sono conteggiate solo le uscite non segnate come pagate.</p>'+
   '<ul class="salary-guide-steps">'+
-  '<li><span>Da integrare per gli addebiti non ancora coperti</span><strong>'+money(plan.bills)+'</strong></li>'+
+  '<li><span>Da integrare per le scadenze non ancora coperte</span><strong>'+money(plan.bills)+'</strong></li>'+
   transfer+allocations+
   (plan.reserve>0?'<li><span>Margine non assegnato · tienilo come riserva</span><strong>'+money(plan.reserve)+'</strong></li>':'')+
   '</ul>'+
