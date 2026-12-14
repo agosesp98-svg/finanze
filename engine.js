@@ -226,6 +226,7 @@ const FinanceEngine=(()=>{
     const matches=[...s.matchAll(/(?:€\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro\b))/g)];
     let token=matches.length===1?(matches[0][1]||matches[0][2]):null;
     if(!matches.length){const numbers=[...s.matchAll(/\b\d+(?:[.,]\d{1,2})?\b/g)];if(numbers.length===1)token=numbers[0][0]}
+    if(/\d[.,]\d{3}(?:\b|[.,])/.test(s)||/\d[.,]\d+[.,]\d+/.test(s))token=null;
     if(token&&Number(token.replace(',','.'))>0)result.amount=Number(token.replace(',','.'));
     else notes.push('Controlla l’importo: deve essere univoco.');
     const words=(v)=>norm(v).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
