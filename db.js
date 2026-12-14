@@ -708,6 +708,80 @@ const FinanceDB=(()=>{
     });
   }
 
-  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement};
+  // Private incremental patches never write balances or the movement ledger.
+  function prepareIncremental(snapshot,patch){
+    if(patch?.kind!=='finanze-incremental-update'||patch.version!==1||
+      typeof patch.patchId!=='string'||!/^[a-zA-Z0-9._-]{1,100}$/.test(patch.patchId)||
+      !Array.isArray(patch.operations)||!patch.operations.length||patch.operations.length>100)
+      throw Error('Formato aggiornamento non riconosciuto.');
+    const settings=snapshot.settings||[],projects=snapshot.weddingProjects||[];
+    const get=(k,d)=>settings.find(x=>x.key===k)?.value??d;
+    const applied=get('incrementalPatchIds',[]);
+    if(!Array.isArray(applied))throw Error('Registro aggiornamenti non valido.');
+    if(applied.includes(patch.patchId))return{skipped:true,rows:[],writes:[]};
+    const map=FinanceEngine.salaryForecastMap(snapshot),writes=[],rows=[],keys=new Set();
+    const finite=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=10000000&&Math.abs(n*100-Math.round(n*100))<.00001;
+    const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&FinanceEngine.parse(v)&&FinanceEngine.iso(FinanceEngine.parse(v))===v;
+    const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+    const same=(a,b)=>a===b;
+    const check=(v,allowed)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!allowed.includes(k)))throw Error('Campi non consentiti nell’aggiornamento.')};
+    let salaryChanged=false;
+    for(const o of patch.operations){
+      if(o?.type==='salary'){
+        check(o,['type','month','expected','amount']);
+        if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(o.month)||!finite(o.amount)||!own(o,'expected'))throw Error('Previsione stipendio non valida.');
+        const key='salary:'+o.month,current=own(map,o.month)?map[o.month]:null;
+        if(keys.has(key)||!same(current,o.expected))throw Error('Previsione '+o.month+' modificata: serve un aggiornamento nuovo.');
+        keys.add(key);map[o.month]=o.amount;salaryChanged=true;
+        rows.push({label:'Stipendio '+o.month,before:current,after:o.amount});
+      }else if(o?.type==='commitment'){
+        check(o,['type','id','expected','changes']);
+        const key='commitment:'+o.id,item=(snapshot.commitments||[]).find(x=>Number(x.id)===o.id);
+        if(!Number.isInteger(o.id)||keys.has(key)||!item||item.archived||item.active===false||item.paidDate||item.liabilityId!=null||item.liabilityKey)throw Error('Scadenza non modificabile: '+o.id);
+        check(o.changes,['amount','dueDate','recurrenceEnd','estimated','active']);
+        check(o.expected,['amount','dueDate','recurrenceEnd','estimated','active','name']);
+        if(!own(o.expected,'amount')||!own(o.expected,'dueDate')||!own(o.expected,'name')||!Object.keys(o.changes).length||
+          Object.keys(o.changes).some(k=>!own(o.expected,k))||Object.keys(o.expected).some(k=>!same(item[k]??null,o.expected[k])))throw Error('Scadenza '+item.name+' cambiata: aggiornamento non applicato.');
+        const n={...item,...o.changes};
+        if(!finite(n.amount)||n.amount<=0||!date(n.dueDate)||(n.recurrenceEnd!=null&&(!date(n.recurrenceEnd)||n.recurrenceEnd<n.dueDate))||
+          (own(o.changes,'active')&&o.changes.active!==false)||(own(o.changes,'estimated')&&typeof o.changes.estimated!=='boolean'))throw Error('Modifica scadenza non valida.');
+        keys.add(key);writes.push({store:'commitments',value:n});
+        rows.push({label:item.name,before:item,after:n});
+      }else if(o?.type==='archiveExpectedIncome'){
+        check(o,['type','id','expected']);
+        check(o.expected,['name','amount','status']);
+        const key='income:'+o.id,item=(snapshot.expectedIncomes||[]).find(x=>Number(x.id)===o.id);
+        if(!Number.isInteger(o.id)||keys.has(key)||!item||item.archived||item.status==='received'||!['name','amount','status'].every(k=>own(o.expected,k)&&same(item[k]??null,o.expected[k])))throw Error('Entrata attesa cambiata: '+o.id);
+        keys.add(key);writes.push({store:'expectedIncomes',value:{...item,archived:true}});
+        rows.push({label:item.name,before:item,after:{...item,archived:true}});
+      }else throw Error('Operazione non supportata.');
+    }
+    if(salaryChanged){
+      writes.push({store:'settings',value:{key:'salaryForecastByMonth',value:map}});
+      const p=projects.find(x=>x.id==='wedding-main');
+      if(p)writes.push({store:'weddingProjects',value:{...p,forecast:{...(p.forecast||{}),incomes:map}}});
+    }
+    writes.push({store:'settings',value:{key:'incrementalPatchIds',value:[...applied,patch.patchId]}});
+    return{skipped:false,rows,writes};
+  }
+  async function applyIncremental(patch){
+    const db=await open(),stores=['settings','weddingProjects','commitments','expectedIncomes'];
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(stores,'readwrite'),snapshot={};let remaining=stores.length,prepared,fault;
+      tx.oncomplete=()=>resolve({skipped:prepared.skipped,rows:prepared.rows});
+      tx.onabort=()=>reject(fault||tx.error||Error('Aggiornamento annullato senza modifiche.'));
+      for(const store of stores){
+        const req=tx.objectStore(store).getAll();
+        req.onsuccess=()=>{
+          snapshot[store]=req.result||[];
+          if(--remaining)return;
+          try{prepared=prepareIncremental(snapshot,patch);for(const w of prepared.writes)tx.objectStore(w.store).put(w.value)}
+          catch(err){fault=err;tx.abort()}
+        };
+      }
+    });
+  }
+
+  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement,prepareIncremental,applyIncremental};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceDB;
