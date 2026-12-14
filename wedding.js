@@ -70,6 +70,7 @@ const FinanceWedding=(()=>{
     project=results[0]||null;accounts=results[1]||[];
     movements=results[2]||[];commitments=results[3]||[];
     budgets=results[4]||[];liabilities=results[5]||[];financeSettings=results[6]||[];
+    if(project)project.forecast.incomes=FinanceEngine.salaryForecastMap({settings:financeSettings,weddingProjects:[project]});
   }
   async function persist(message){
     await FinanceDB.put(STORE,project);
@@ -651,8 +652,8 @@ const FinanceWedding=(()=>{
       'registralo normalmente in Finanze.</p><button type="submit" class="primary-button">Salva previsione</button></form>');
     $('#weddingIncomeForm').onsubmit=async e=>{
       e.preventDefault();const n=Number(e.currentTarget.elements.income.value);
-      if(!amount(n))return;project.forecast.incomes[month]=round(n);
-      await persist();$('#weddingDialog').close();
+      if(!amount(n))return;await FinanceDB.setSalaryForecast(month,n);
+      await reload();render();document.dispatchEvent(new Event('finanze:wedding-changed'));$('#weddingDialog').close();
     };
   }
   async function importPlan(file){
@@ -770,6 +771,7 @@ const FinanceWedding=(()=>{
       project.savingsAccountId=Number(form.elements.account.value)||null;
       persist('Previsioni aggiornate. I saldi dei conti non sono cambiati.').catch(console.error);
     });
+    document.addEventListener('finanze:wedding-movements-changed',()=>reload().then(render).catch(console.error));
     document.addEventListener('finanze:finance-changed',()=>{
       reload().then(render).catch(console.error);
     });
