@@ -679,6 +679,35 @@ const FinanceDB=(()=>{
     });
   }
 
-  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement};
+  async function classifyMovement(id,title,budgetId,category){
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['budgets','movements','settings','weddingProjects'],'readwrite'),moves=tx.objectStore('movements'),budgets=tx.objectStore('budgets');
+      let fault;const fail=msg=>{fault=Error(msg);tx.abort()};
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(fault||tx.error||Error('Classificazione annullata.'));
+      moves.get(Number(id)).onsuccess=e=>{
+        const m=e.target.result;
+        if(!m||m.type!=='expense'||m.commitmentId!=null||m.liabilityId!=null||m.weddingProjectId||m.goalId!=null)return fail('Movimento non classificabile.');
+        tx.objectStore('weddingProjects').getAll().onsuccess=e=>{
+          if(e.target.result.some(p=>(p.suppliers||[]).some(s=>(s.installments||[]).some(i=>(i.paymentMovementIds||[]).some(x=>Number(x)===Number(m.id))))))return fail('Movimento collegato al matrimonio.');
+          tx.objectStore('settings').getAll().onsuccess=e=>{
+            const settings=e.target.result,cycle=FinanceEngine.cycleStart(settings,new Date());
+            if(!FinanceEngine.parse(m.date)||FinanceEngine.cycleStart(settings,FinanceEngine.parse(m.date))!==cycle)return fail('Il movimento appartiene a un ciclo chiuso.');
+            budgets.getAll().onsuccess=e=>{
+              const list=e.target.result,old=list.find(b=>Number(b.id)===Number(m.budgetId)),next=budgetId==null?null:list.find(b=>Number(b.id)===Number(budgetId));
+              if(budgetId!=null&&(!next||next.archived))return fail('Categoria non disponibile.');
+              if(m.budgetId!=null&&(!old||old.archived))return fail('Budget precedente non disponibile.');
+              const sum=Number(m.amount||0),round=n=>Math.round(n*100)/100;
+              if(old&&old.id!==next?.id){if(Number(old.spent||0)+.005<sum)return fail('Budget precedente già rettificato.');budgets.put({...old,spent:round(Number(old.spent||0)-sum)})}
+              if(next&&next.id!==old?.id)budgets.put({...next,spent:round(Number(next.spent||0)+sum)});
+              moves.put({...m,title:String(title||m.title).trim(),budgetId:next?.id??null,category:next?.name||String(category||'Da classificare'),budgetCycle:cycle});
+            };
+          };
+        };
+      };
+    });
+  }
+
+  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceDB;
