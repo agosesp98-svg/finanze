@@ -73,7 +73,7 @@ const FinanceApp=(()=>{
     $('#homeSpendingNote').textContent=availability.margin<0
       ?'Mancano '+money(-availability.margin)+' per coprire le scadenze. Il saldo resta utilizzabile, ma non è libero.'
       :'Dopo gli impegni · Budget residuo '+money(availability.totalBudget);
-    $('#homePayday').textContent='Prossimo stipendio previsto: '+dueLabel(availability.salary);
+    $('#homePayday').textContent='Prossimo stipendio previsto: '+dueLabel(availability.salary)+' · '+money(FinanceEngine.projectedIncome(state,availability.salary.slice(0,7)));
     const currentCycle=FinanceEngine.cycleStart(state.settings,now).slice(0,7);
     const breakdown=FinanceEngine.monthBreakdown(state,currentCycle,now);
     const cycleLast=parse(breakdown.cycleEnd);
@@ -298,7 +298,7 @@ const FinanceApp=(()=>{
       const period=dueLabel(r.cycleStart)+' – '+dueLabel(endInclusive(r.cycleEnd));
       return '<div class="projection-row clean-projection-row">'+
         '<div class="clean-projection-title"><b>'+esc(monthFmt.format(r.date))+'</b>'+
-        '<small>'+esc(period)+'</small></div>'+
+        '<small>'+esc(period)+' · Entrata stimata '+money(r.salaryNet)+'</small></div>'+
         '<div class="clean-projection-money"><small>Margine stimato</small><strong>'+
           (r.salaryNet?money(r.capacity):'—')+'</strong></div>'+
         '<div class="clean-projection-foot"><span>'+dates.length+' '+(dates.length===1?'scadenza':'scadenze')+
@@ -362,8 +362,45 @@ const FinanceApp=(()=>{
     const isExpense=mode==='expense';openSheet(isExpense?'Nuova spesa':'Nuova entrata',`<div class="segmented"><button class="${isExpense?'active':''}" data-quick-mode="expense">Spesa</button><button class="${!isExpense?'active':''}" data-quick-mode="income">Entrata</button><button data-quick-mode="transfer">Trasferisci</button></div><form id="movementForm" class="form"><div class="field"><label>Importo</label><input id="mvAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required autofocus></div><div class="field"><label>Conto</label><select id="mvAccount">${accountOptions(primary?.id)}</select></div>${isExpense?`<div class="field"><label>Categoria</label><select id="mvCategory">${categoryOptions()}</select></div>`:''}<div class="field"><label>Descrizione <span style="font-weight:400">(opzionale)</span></label><input id="mvTitle" autocomplete="off" placeholder="${isExpense?'Es. supermercato':'Es. rimborso'}"></div><div class="field"><label>Data</label><input id="mvDate" type="date" value="${today()}"></div><div id="mvError" class="inline-error"></div><button class="primary-button">Salva ${isExpense?'spesa':'entrata'}</button></form>`);$('#movementForm').onsubmit=e=>saveMovement(e,mode)
   }
 
-  async function saveMovement(e,mode){e.preventDefault();const amount=Number($('#mvAmount').value||0),account=state.accounts.find(a=>String(a.id)===$('#mvAccount').value),title=$('#mvTitle').value.trim(),date=$('#mvDate').value||today();if(!account||amount<=0)return;if(mode==='expense'&&Number(account.balance||0)<amount){$('#mvError').textContent='Saldo insufficiente su questo conto.';return}const choice=mode==='expense'?categoryChoice($('#mvCategory').value):{budget:null,custom:''};account.balance=Number(account.balance||0)+(mode==='income'?amount:-amount);await FinanceDB.put('accounts',account);if(choice.budget){choice.budget.spent=Number(choice.budget.spent||0)+amount;await FinanceDB.put('budgets',choice.budget)}await FinanceDB.add('movements',{type:mode,date,title:title||(mode==='expense'?'Spesa':'Entrata'),amount,accountId:account.id,budgetId:choice.budget?.id||null,category:choice.budget?.name||choice.custom||(mode==='expense'?'Da classificare':'')});closeSheet();await refresh(mode==='expense'?'Spesa registrata':'Entrata registrata')}
-  async function saveTransfer(e){e.preventDefault();const amount=Number($('#trAmount').value||0),from=state.accounts.find(a=>String(a.id)===$('#trFrom').value),to=state.accounts.find(a=>String(a.id)===$('#trTo').value),date=$('#trDate').value||today();if(!from||!to||from.id===to.id||amount<=0){$('#trError').textContent='Controlla i conti e l’importo.';return}if(Number(from.balance||0)<amount){$('#trError').textContent='Saldo insufficiente sul conto di partenza.';return}from.balance-=amount;to.balance=Number(to.balance||0)+amount;await FinanceDB.put('accounts',from);await FinanceDB.put('accounts',to);await FinanceDB.add('movements',{type:'transfer',date,title:`Trasferimento ${from.name} → ${to.name}`,amount,accountId:from.id,toAccountId:to.id,category:'Trasferimento'});closeSheet();await refresh('Trasferimento registrato')}
+  async function saveMovement(e,mode){
+    e.preventDefault();const btn=$('#movementForm .primary-button');if(btn.disabled)return;
+    const amount=Number($('#mvAmount').value||0),account=state.accounts.find(a=>String(a.id)===$('#mvAccount').value),title=$('#mvTitle').value.trim(),date=$('#mvDate').value||today();
+    if(!account||!Number.isFinite(amount)||amount<=0)return;
+    const choice=mode==='expense'?categoryChoice($('#mvCategory').value):{budget:null,custom:''};
+    // Offer matching unpaid obligations before writing a separate movement.
+    const normalized=norm(title);
+    const matches=mode==='expense'&&normalized.length>=3?state.commitments.filter(x=>!x.archived&&x.active!==false&&!x.paidDate&&x.dueDate&&Math.abs(Number(x.amount)-amount)<.005&&Math.abs((parse(x.dueDate)-parse(date))/86400000)<=10&&(norm(x.name).includes(normalized)||normalized.includes(norm(x.name)))):[];
+    if(matches.length===1&&confirm('Esiste già una scadenza per '+matches[0].name+'. Vuoi registrarla come pagamento invece di creare una spesa separata?')){payCommitment(matches[0].id);return}
+    const weddingMatches=mode==='expense'&&normalized.length>=3?FinanceEngine.weddingObligations(state.weddingProjects).filter(x=>Math.abs(x.amount-amount)<.005&&Math.abs((parse(x.dueDate)-parse(date))/86400000)<=31&&(norm(x.name).includes(normalized)||normalized.includes(norm(x.name)))):[];
+    if(weddingMatches.length===1&&confirm('Esiste un pagamento Matrimonio con lo stesso importo. Vuoi registrarlo nella scadenza esistente?')){
+      const x=weddingMatches[0];closeSheet();
+      const trigger=document.createElement('button');trigger.dataset.weddingPay=x.supplierId+'|'+x.installmentId;
+      trigger.hidden=true;document.body.appendChild(trigger);trigger.click();trigger.remove();return;
+    }
+    btn.disabled=true;
+    try{
+      await FinanceDB.recordMovement({type:mode,date,title,amount,accountId:account.id,budgetId:choice.budget?.id??null,category:choice.budget?.name||choice.custom||(mode==='expense'?'Da classificare':'')});
+      closeSheet();await refresh(mode==='expense'?'Spesa registrata':'Entrata registrata');
+      document.dispatchEvent(new Event('finanze:wedding-movements-changed'));
+    }catch(err){$('#mvError').textContent=err.message||'Registrazione non riuscita.';btn.disabled=false}
+  }
+  async function saveTransfer(e){
+    e.preventDefault();const btn=$('#transferForm .primary-button');if(btn.disabled)return;
+    btn.disabled=true;
+    try{
+      await FinanceDB.recordTransfer({amount:Number($('#trAmount').value),accountId:Number($('#trFrom').value),toAccountId:Number($('#trTo').value),date:$('#trDate').value||today()});
+      closeSheet();await refresh('Trasferimento registrato');document.dispatchEvent(new Event('finanze:wedding-movements-changed'));
+    }catch(err){$('#trError').textContent=err.message||'Trasferimento non riuscito.';btn.disabled=false}
+  }
+  function openSalaryForecast(){
+    const map=FinanceEngine.salaryForecastMap(state),key=FinanceEngine.salaryDate(state.settings).slice(0,7);
+    openSheet('Previsioni stipendio','<p class="helper">Indica il mese di accredito, non di competenza. Puoi includere tredicesima e quattordicesima. Non modifica il saldo reale.</p>'+
+      '<form id="salaryForecastForm" class="form"><div class="field"><label for="sfMonth">Mese di accredito</label><input id="sfMonth" type="month" value="'+esc(key)+'" required></div>'+
+      '<div class="field"><label for="sfAmount">Netto totale stimato (€)</label><input id="sfAmount" type="number" step=".01" min="0" inputmode="decimal" value="'+FinanceEngine.projectedIncome(state,key)+'" required></div><p id="sfError" role="alert" class="inline-error"></p><button class="primary-button">Salva previsione</button></form>'+
+      '<div class="sheet-section"><h3>Entrate già pianificate</h3><div class="allocation-list">'+Object.keys(map).sort().filter(m=>m>=key).map(m=>'<div class="allocation-row"><span>'+esc(m)+'</span><strong>'+money(map[m])+'</strong></div>').join('')+'</div></div>');
+    $('#sfMonth').onchange=()=>{$('#sfAmount').value=String(FinanceEngine.projectedIncome(state,$('#sfMonth').value))};
+    $('#salaryForecastForm').onsubmit=async e=>{e.preventDefault();const btn=$('#salaryForecastForm button');btn.disabled=true;try{await FinanceDB.setSalaryForecast($('#sfMonth').value,Number($('#sfAmount').value));closeSheet();await refresh('Previsione aggiornata in Piano e Matrimonio');document.dispatchEvent(new Event('finanze:wedding-movements-changed'))}catch(err){$('#sfError').textContent=err.message;btn.disabled=false}};
+  }
 
   function openMovement(id){const m=state.movements.find(x=>String(x.id)===String(id));if(!m)return;if(m.type!=='expense'){openSheet('Movimento',`<div class="sheet-section"><h3>${esc(m.title||'Movimento')}</h3><div class="kpi-grid"><div class="kpi"><small>Importo</small><strong>${money(m.amount)}</strong></div><div class="kpi"><small>Data</small><strong>${m.date?dateFmt.format(parse(m.date)):'—'}</strong></div></div></div>`);return}openSheet('Classifica spesa',`<form id="classifyForm" class="form"><div class="field"><label>Descrizione</label><input id="clTitle" value="${esc(m.title||'')}"></div><div class="field"><label>Categoria</label><select id="clCategory">${categoryOptions(m.budgetId,m.category)}</select></div><p class="helper">Importo ${money(m.amount)}. Il cambio categoria aggiorna automaticamente i budget.</p><button class="primary-button">Aggiorna</button></form>`);$('#classifyForm').onsubmit=async e=>{e.preventDefault();const old=state.budgets.find(b=>Number(b.id)===Number(m.budgetId)),choice=categoryChoice($('#clCategory').value),next=choice.budget;if(old&&(!next||old.id!==next.id)){old.spent=Math.max(0,Number(old.spent||0)-Number(m.amount||0));await FinanceDB.put('budgets',old)}if(next&&(!old||old.id!==next.id)){next.spent=Number(next.spent||0)+Number(m.amount||0);await FinanceDB.put('budgets',next)}m.title=$('#clTitle').value.trim()||m.title;m.budgetId=next?.id||null;m.category=next?.name||choice.custom||'Da classificare';await FinanceDB.put('movements',m);closeSheet();await refresh('Movimento aggiornato')}}
 
@@ -598,6 +635,7 @@ const FinanceApp=(()=>{
       target?.querySelector('h2')?.focus({preventScroll:true});
       return;
     }
+    if(e.target.closest('[data-open-salary-forecast]')){openSalaryForecast();return}
     if(e.target.closest('[data-open-salary]')){switchView('today');const guide=$('#salaryGuide');guide.open=true;guide.scrollIntoView({block:'start'});$('#salaryGuideAmount')?.focus();return}
     if(e.target.closest('[data-open-expense]')){openQuickAdd('expense');return}
     if(e.target.closest('#movementLoadMore')){movementLimit+=30;renderMovements();return}
