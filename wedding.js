@@ -74,6 +74,7 @@ const FinanceWedding=(()=>{
   async function persist(message){
     await FinanceDB.put(STORE,project);
     await reload();render();
+    document.dispatchEvent(new Event('finanze:wedding-changed'));
     if(message)status(message);
   }
   function status(message){
@@ -517,7 +518,7 @@ const FinanceWedding=(()=>{
       '<option value="'+a.id+'">'+esc(a.name)+' · '+money(a.balance)+'</option>').join('');
   }
   function openPayment(sid,iid,linkOnly=false){
-    const s=project.suppliers.find(x=>x.id===sid),i=s?.installments.find(x=>x.id===iid);
+    const s=project?.suppliers.find(x=>x.id===sid),i=s?.installments.find(x=>x.id===iid);
     if(!i)return;
     const defaultSum=remains(i);
     const linked=new Set(project.suppliers.flatMap(x=>x.installments.flatMap(j=>j.paymentMovementIds||[])).map(Number));
@@ -572,6 +573,7 @@ const FinanceWedding=(()=>{
             i.paidDate=m.date;
           }
           await FinanceDB.put(STORE,project);
+          document.dispatchEvent(new Event('finanze:wedding-changed'));
         }else{
           await FinanceDB.recordWeddingPayment(project.id,sid,iid,
             Number(form.elements.account.value),Number(form.elements.amount.value),
@@ -660,7 +662,7 @@ const FinanceWedding=(()=>{
       const raw=JSON.parse(await file.text()),next=validate(raw);
       if(project&&!confirm('Sostituire il piano Matrimonio esistente? Non verranno modificati conti o movimenti. Prima esporta il piano attuale.'))return;
       await FinanceDB.put(STORE,next);
-      await reload();selectedTab='overview';render();status('Piano privato importato. Nessun conto è stato addebitato.');
+      await reload();selectedTab='overview';render();document.dispatchEvent(new Event('finanze:wedding-changed'));status('Piano privato importato. Nessun conto è stato addebitato.');
     }catch(err){status(err.message||'Importazione non riuscita.')}
   }
   function exportPlan(){
@@ -684,7 +686,7 @@ const FinanceWedding=(()=>{
         return;
       }
       const pay=e.target.closest('[data-wedding-pay]');
-      if(pay){const [sid,iid]=pay.dataset.weddingPay.split('|');openPayment(sid,iid);return}
+      if(pay){const [sid,iid]=pay.dataset.weddingPay.split('|');reload().then(()=>openPayment(sid,iid)).catch(console.error);return}
       const link=e.target.closest('[data-wedding-link]');
       if(link){const [sid,iid]=link.dataset.weddingLink.split('|');openPayment(sid,iid,true);return}
       const edit=e.target.closest('[data-wedding-edit]');
