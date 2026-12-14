@@ -72,7 +72,7 @@ const FinanceApp=(()=>{
     $('#homeSpendingValue').textContent=money(availability.spendingAvailable);
     $('#homeSpendingNote').textContent=availability.margin<0
       ?'Mancano '+money(-availability.margin)+' per coprire le scadenze. Il saldo resta utilizzabile, ma non è libero.'
-      :'Dopo gli addebiti · Budget residuo '+money(availability.totalBudget);
+      :'Dopo gli impegni · Budget residuo '+money(availability.totalBudget);
     $('#homePayday').textContent='Prossimo stipendio previsto: '+dueLabel(availability.salary);
     const currentCycle=FinanceEngine.cycleStart(state.settings,now).slice(0,7);
     const breakdown=FinanceEngine.monthBreakdown(state,currentCycle,now);
@@ -115,7 +115,7 @@ const FinanceApp=(()=>{
 
     $('#accountsStrip').innerHTML=availability.accounts.length?
       availability.accounts.map(a=>{
-        const extra=a.protected?'Risparmio protetto':a.shortfall?'Da integrare '+money(a.shortfall):a.reservedDue?'Addebiti '+money(a.reservedDue):a.kind==='Contanti'?'Portafoglio · modifica saldo':'Saldo disponibile';
+        const extra=a.protected?'Risparmio protetto':a.manual?(a.reservedDue?'Spese manuali previste '+money(a.reservedDue):'Portafoglio · modifica saldo'):a.shortfall?'Da integrare '+money(a.shortfall):a.reservedDue?'Addebiti '+money(a.reservedDue):'Saldo disponibile';
         return '<button class="account-card '+(a.protected?'protected':'')+
           '" data-account="'+esc(a.id)+'" type="button" aria-label="'+
           esc(a.name+', saldo '+money(a.balance)+', '+extra)+'">'+
@@ -216,7 +216,7 @@ const FinanceApp=(()=>{
       '<div class="clean-plan-cycle"><small>DISPONIBILITÀ REALE</small><strong>Fino al '+esc(dueLabel(available.salary))+'</strong></div>'+
       '<div class="clean-plan-kpis">'+
         '<div><small>Liquidità totale</small><strong>'+money(available.liquid)+'</strong></div>'+
-        '<div><small>Margine dopo gli addebiti</small><strong>'+money(available.margin)+'</strong></div>'+
+        '<div><small>Margine dopo gli impegni</small><strong>'+money(available.margin)+'</strong></div>'+
       '</div>'+
       '<div class="clean-plan-breakdown"><span>Addebiti da riservare '+money(available.totalReserved)+'</span>'+
         '<span>Budget residuo '+money(available.totalBudget)+' (non vincolato)</span></div>'+
@@ -525,10 +525,11 @@ const FinanceApp=(()=>{
       '<div class="availability-account-detail"><h3>'+esc(a.name)+'</h3>'+
         '<div class="allocation-list">'+
           '<div class="allocation-row"><span>Saldo attuale</span><strong>'+money(a.balance)+'</strong></div>'+
-          '<div class="allocation-row"><span>Addebiti non pagati</span><strong>− '+money(a.reservedDue)+'</strong></div>'+
+          '<div class="allocation-row"><span>'+(a.manual?'Spese manuali previste':'Addebiti non pagati')+'</span><strong>− '+money(a.reservedDue)+'</strong></div>'+
           (a.budgetReserved?'<div class="allocation-row"><span>Budget quotidiano riservato</span><strong>− '+money(a.budgetReserved)+'</strong></div>':'')+
           '<div class="allocation-row fixed"><span>Non impegnati</span><strong>'+money(a.free)+'</strong></div>'+
         '</div>'+
+        (a.manual?'<p class="helper">Nessun addebito automatico. Le spese manuali previste sono coperte dalla liquidità complessiva.</p>':'')+
         (a.shortfall?'<p class="availability-shortfall">Mancano '+money(a.shortfall)+' per coprire gli impegni attribuiti a questo conto.</p>':'')+
       '</div>').join('');
     const due=v.obligations.slice().sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate)));
@@ -542,7 +543,7 @@ const FinanceApp=(()=>{
     openSheet('Quanto resta davvero',
       '<div class="sheet-section availability-detail-top">'+
         '<div class="kpi-grid"><div class="kpi"><small>Liquidità totale</small><strong>'+money(v.liquid)+'</strong></div>'+
-        '<div class="kpi"><small>Margine dopo gli addebiti</small><strong>'+money(v.margin)+'</strong></div></div>'+
+        '<div class="kpi"><small>Margine dopo gli impegni</small><strong>'+money(v.margin)+'</strong></div></div>'+
         '<p class="helper">Il budget residuo di '+money(v.totalBudget)+' è un limite di spesa, non denaro bloccato. I risparmi protetti sono esclusi.</p></div>'+
       '<div class="sheet-section"><h3>Conto per conto</h3>'+rows+'</div>'+
       '<div class="sheet-section"><h3>Scadenze da coprire entro il '+esc(dueLabel(v.salary))+
