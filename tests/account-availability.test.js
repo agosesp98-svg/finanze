@@ -125,3 +125,11 @@ money(Engine.projectedIncome({...unified,useSalaryForecast:false},'2026-12'),800
 money(Engine.monthBreakdown(unified,'2026-11',now).oneOffTotal,210);
 money(Engine.monthBreakdown({...unified,excludeWeddingObligations:true},'2026-11',now).oneOffTotal,130);
 console.log('Unified agenda and salary estimates: OK');
+
+const phraseSnapshot={accounts:[{id:1,name:'Wallet',kind:'Contanti'},{id:2,name:'Bank'}],budgets:[{id:7,name:'Benzina',targetBudget:100}]};
+const phrase=Engine.parseQuickEntry('Ho speso 20,50 euro di benzina in contanti',phraseSnapshot);
+assert.equal(phrase.amount,20.5);assert.equal(phrase.accountId,1);assert.equal(phrase.budgetId,7);
+assert.equal(Engine.parseQuickEntry('10 euro e 20 euro',phraseSnapshot).amount,null);
+assert.equal(Engine.parseQuickEntry('€ 1.234,56',phraseSnapshot).amount,null);
+assert.equal(Engine.parseQuickEntry('20 euro Bank e contanti',phraseSnapshot).accountId,null);
+console.log('Local shorthand and ambiguity checks: OK');
