@@ -112,3 +112,16 @@ assert.equal(Engine.salaryDate([...settings,{key:'nextSalaryDate',value:'2026-11
 console.log('Conti, scadenze, budget e saldo realmente libero: OK');
 const cash=Engine.accountAvailability({...snapshot,accounts:[...accounts,{id:40,name:'Contanti',kind:'Contanti',balance:150},{id:50,name:'Risparmio',protected:true,balance:500}]},now);
 money(cash.liquid,1290);money(cash.margin,983);money(cash.spendingAvailable,983);assert.equal(cash.accounts.find(x=>x.id===40).budgetReserved,0);
+
+// Synthetic scenario: manual wallets and supplier installments use pooled liquidity.
+const unified={accounts:[{id:1,name:'Wallet',kind:'Contanti',balance:20},{id:2,name:'Bank',balance:500}],settings:[{key:'primaryAccountId',value:2},{key:'salaryDay',value:10},{key:'salaryNet',value:800},{key:'salaryForecastByMonth',value:{'2026-12':1100}}],commitments:[{id:1,name:'Manual payment',amount:60,accountId:1,active:true,dueDate:'2026-11-20'},{id:2,name:'Debit',amount:70,accountId:2,active:true,dueDate:'2026-11-22'}],weddingProjects:[{id:'wedding-main',forecast:{incomes:{'2026-12':1000,'2027-01':900}},suppliers:[{id:'a',name:'Supplier',status:'agreed',installments:[{id:'1',label:'Advance',plannedMy:100,paidByMe:20,dueMonth:'2026-11'},{id:'2',historical:true,plannedMy:100,paidByMe:0,dueMonth:'2026-11'}]}]}]};
+const unifiedAvailable=Engine.accountAvailability(unified,now);
+money(unifiedAvailable.totalReserved,210);money(unifiedAvailable.margin,310);
+money(unifiedAvailable.manualWeddingReserved,80);money(unifiedAvailable.accounts[0].shortfall,0);money(unifiedAvailable.accounts[1].reservedDue,70);
+money(Engine.calculate(unified,now).fundingShortfall,0);
+money(Engine.monthBreakdown(unified,'2026-12',now).salaryNet,1100);
+money(Engine.projectedIncome(unified,'2027-01'),900);
+money(Engine.projectedIncome({...unified,useSalaryForecast:false},'2026-12'),800);
+money(Engine.monthBreakdown(unified,'2026-11',now).oneOffTotal,210);
+money(Engine.monthBreakdown({...unified,excludeWeddingObligations:true},'2026-11',now).oneOffTotal,130);
+console.log('Unified agenda and salary estimates: OK');
