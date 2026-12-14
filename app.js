@@ -348,8 +348,9 @@ const FinanceApp=(()=>{
       '<button type="button" class="secondary-button" data-new-goal>Crea un obiettivo</button></div>';
   }
 
-  function openSheet(title,html){$('#sheetTitle').textContent=title;$('#sheetBody').innerHTML=html;$('#sheetBackdrop').classList.add('open');$('#sheet').classList.add('open');$('#sheet').setAttribute('aria-hidden','false');document.body.style.overflow='hidden'}
-  function closeSheet(){$('#sheetBackdrop').classList.remove('open');$('#sheet').classList.remove('open');$('#sheet').setAttribute('aria-hidden','true');document.body.style.overflow=''}
+  let sheetReturnFocus=null;
+  function openSheet(title,html){if(!$('#sheet').classList.contains('open'))sheetReturnFocus=document.activeElement;$('#sheetTitle').textContent=title;$('#sheetBody').innerHTML=html;$('#sheetBackdrop').classList.add('open');$('#sheet').classList.add('open');$('#sheet').setAttribute('aria-hidden','false');document.body.style.overflow='hidden';requestAnimationFrame(()=>{const target=$('#sheetBody [autofocus]')||$('#sheet [data-close-sheet]');target?.focus({preventScroll:true})})}
+  function closeSheet(){$('#sheetBackdrop').classList.remove('open');$('#sheet').classList.remove('open');$('#sheet').setAttribute('aria-hidden','true');document.body.style.overflow='';if(sheetReturnFocus?.isConnected)sheetReturnFocus.focus({preventScroll:true});sheetReturnFocus=null}
   function toast(message){const el=$('#toast');clearTimeout(toastTimer);el.textContent=message;el.classList.add('show');toastTimer=setTimeout(()=>el.classList.remove('show'),2200)}
   function accountOptions(selected,includeProtected=true){return state.accounts.filter(a=>!a.archived&&(includeProtected||!a.protected)).map(a=>`<option value="${a.id}" ${String(a.id)===String(selected)?'selected':''}>${esc(a.name)} · ${money(a.balance)}</option>`).join('')}
   function categoryOptions(selectedBudget='',selectedCategory=''){let html='<option value="">Da classificare</option>';html+=state.budgets.filter(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0).map(b=>`<option value="budget:${b.id}" ${String(b.id)===String(selectedBudget)?'selected':''}>${esc(b.name)}</option>`).join('');html+=customCategories.map(c=>`<option value="custom:${encodeURIComponent(c)}" ${!selectedBudget&&norm(c)===norm(selectedCategory)?'selected':''}>${esc(c)}</option>`).join('');return html}
@@ -563,7 +564,7 @@ const FinanceApp=(()=>{
         '<div class="kpi-grid"><div class="kpi"><small>Liquidità totale</small><strong>'+money(v.liquid)+'</strong></div>'+
         '<div class="kpi"><small>Margine dopo gli impegni</small><strong>'+money(v.margin)+'</strong></div></div>'+
         '<p class="helper">Il budget residuo di '+money(v.totalBudget)+' è un limite di spesa, non denaro bloccato. I risparmi protetti sono esclusi.</p></div>'+
-      '<div class="sheet-section"><h3>Conto per conto</h3>'+rows+'</div>'+
+      '<div class="sheet-section"><h3>Conto per conto</h3>'+rows+(v.manualWeddingReserved?'<p class="helper">Pagamenti Matrimonio da coprire dalla liquidità complessiva: '+money(v.manualWeddingReserved)+'</p>':'')+'</div>'+
       '<div class="sheet-section"><h3>Scadenze da coprire entro il '+esc(dueLabel(v.salary))+
         ' · '+money(v.totalReserved)+'</h3>'+
         (dueRows?'<div class="allocation-list">'+dueRows+'</div>':'<p class="helper">Non ci sono scadenze non pagate registrate.</p>')+
@@ -607,8 +608,9 @@ const FinanceApp=(()=>{
     movementLimit=30;
     renderMovements();
   });
-  $('#backupInput').addEventListener('change',e=>importBackup(e.target.files?.[0]));document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()})}
+  $('#backupInput').addEventListener('change',e=>importBackup(e.target.files?.[0]));document.addEventListener('keydown',e=>{if(!$('#sheet').classList.contains('open'))return;if(e.key==='Escape'){e.preventDefault();closeSheet();return}if(e.key==='Tab'){const nodes=$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],summary', $('#sheet')).filter(x=>x.getClientRects().length);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}})}
 
+  document.addEventListener('finanze:wedding-changed',()=>refresh().catch(console.error));
   document.addEventListener('finanze:finance-changed',()=>refresh().catch(err=>{console.error(err);toast('Impossibile aggiornare i saldi')}));
 
   async function init(){try{await load();await consumeRatePatch();await maintain();await load();render();bind();document.addEventListener('visibilitychange',checkDayChange);window.addEventListener('focus',checkDayChange);window.addEventListener('pageshow',checkDayChange);setInterval(checkDayChange,30000);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(r=>r.update()).catch(()=>{})}catch(err){console.error(err);toast('Errore nel caricamento dei dati')}requestAnimationFrame(()=>setTimeout(()=>$('#boot').classList.add('hide'),120))}
