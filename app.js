@@ -58,21 +58,21 @@ const FinanceApp=(()=>{
     const banner=$('#todayStatus');
     const warnings=availability.accounts.filter(a=>!a.protected&&a.shortfall>0);
     banner.className='status-banner';banner.replaceChildren();
-    if(warnings.length){
+    if(warnings.length||availability.margin<0){
       banner.classList.add('show','warning');
-      const message=warnings.map(w=>'Su <b>'+esc(w.name)+'</b> mancano '+money(w.shortfall)).join(' · ');
-      banner.innerHTML='<span class="status-dot"></span><span>'+message+' per gli addebiti previsti. Controlla prima di spendere.</span>';
+      const message=warnings.length?warnings.map(w=>'Su <b>'+esc(w.name)+'</b> mancano '+money(w.shortfall)).join(' · ')+' per gli addebiti previsti.': 'Mancano '+money(-availability.margin)+' per coprire tutti gli impegni.';
+      banner.innerHTML='<span class="status-dot"></span><span>'+message+' Controlla prima di spendere.</span>';
     }
     $('#spendCard').classList.remove('danger');
-    $('#spendLabel').textContent='Saldo complessivo';
-    $('#spendValue').textContent=money(availability.liquid);
-    $('#spendDaily').textContent='Impegni '+money(availability.totalReserved);
-    $('#spendDays').textContent='Margine '+money(availability.margin);
+    $('#spendLabel').textContent='Disponibile fino allo stipendio';
+    $('#spendValue').textContent=money(availability.spendingAvailable);
+    $('#spendDaily').textContent='Saldo '+money(availability.liquid);
+    $('#spendDays').textContent='Impegni '+money(availability.totalReserved);
     $('#spendDays').classList.toggle('negative',availability.margin<0);
-    $('#homeSpendingValue').textContent=money(availability.spendingAvailable);
+    $('#homeSpendingValue').textContent=money(availability.totalBudget);
     $('#homeSpendingNote').textContent=availability.margin<0
       ?'Mancano '+money(-availability.margin)+' per coprire le scadenze. Il saldo resta utilizzabile, ma non è libero.'
-      :'Dopo gli impegni · Budget residuo '+money(availability.totalBudget);
+      :'Margine se rispetti il budget: '+money(availability.margin-availability.totalBudget);
     $('#homePayday').textContent='Prossimo stipendio previsto: '+dueLabel(availability.salary)+' · '+money(FinanceEngine.projectedIncome(state,availability.salary.slice(0,7)));
     const currentCycle=FinanceEngine.cycleStart(state.settings,now).slice(0,7);
     const breakdown=FinanceEngine.monthBreakdown(state,currentCycle,now);
@@ -239,7 +239,7 @@ const FinanceApp=(()=>{
 
     $('#budgetList').innerHTML=state.budgets.some(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0)?state.budgets.filter(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0).map(b=>{const target=FinanceEngine.budgetTarget(b),ceiling=FinanceEngine.budgetCeiling(b),spent=Number(b.spent||0),pct=target?spent/target*100:0,cls=spent>ceiling?'danger':spent>target?'over':'';return `<button class="budget-row ${cls}" data-budget="${b.id}" type="button"><div class="budget-top"><b>${esc(b.name)}</b><strong>${money(Math.max(0,target-spent))}</strong></div><div class="budget-sub"><span>Speso ${money(spent)} su ${money(target)}</span><span>${Math.round(pct)}%</span></div><div class="progress blue"><i style="width:${clamp(pct,0,100)}%"></i></div></button>`}).join(''):'<div class="empty">Nessun budget.</div>';
     const allScheduled=FinanceEngine.scheduledCommitments(state.commitments,now,6,state.liabilities);
-    const scheduled=[...allScheduled,...FinanceEngine.weddingObligations(state.weddingProjects)].sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate)));
+    const scheduled=[...allScheduled,...FinanceEngine.weddingObligations(state.weddingProjects).filter(x=>x.dueDate<FinanceEngine.iso(new Date(now.getFullYear(),now.getMonth()+6,1,12)))].sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate)));
     const count=scheduled.length,visible=scheduledExpanded?scheduled:scheduled.slice(0,5);
     $('#scheduledList').innerHTML=visible.length?visible.map(commitmentRow).join('')
       :'<div class="empty">Nessuna uscita programmata.</div>';
@@ -440,7 +440,7 @@ const FinanceApp=(()=>{
     openSheet('Registra pagamento',
       '<form id="payForm" class="form">'+
       '<p class="helper"><b>'+esc(item.name)+'</b> · rata prevista il '+
-        esc(dueLabel(item.dueDate))+'</p>'+
+        esc(dueLabel(item.dueDate))+(item.estimated?' · importo o data stimati':'')+'</p>'+(item.note?'<p class="helper">'+esc(item.note)+'</p>':'')+
       '<div class="field"><label>Importo effettivamente pagato</label>'+
         '<input id="payAmount" type="number" min="0.01" step="0.01" value="'+
           Number(item.amount||0).toFixed(2)+'" required></div>'+
@@ -646,7 +646,7 @@ const FinanceApp=(()=>{
     movementLimit=30;
     renderMovements();
   });
-  $('#backupInput').addEventListener('change',e=>importBackup(e.target.files?.[0]));document.addEventListener('keydown',e=>{if(!$('#sheet').classList.contains('open'))return;if(e.key==='Escape'){e.preventDefault();closeSheet();return}if(e.key==='Tab'){const nodes=$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],summary', $('#sheet')).filter(x=>x.getClientRects().length);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}})}
+  $('#backupInput').addEventListener('change',e=>importBackup(e.target.files?.[0]));document.addEventListener('keydown',e=>{if(!$('#sheet').classList.contains('open')||$('#weddingDialog')?.open)return;if(e.key==='Escape'){e.preventDefault();closeSheet();return}if(e.key==='Tab'){const nodes=$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],summary', $('#sheet')).filter(x=>x.getClientRects().length);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}})}
 
   document.addEventListener('finanze:wedding-changed',()=>refresh().catch(console.error));
   document.addEventListener('finanze:finance-changed',()=>refresh().catch(err=>{console.error(err);toast('Impossibile aggiornare i saldi')}));
