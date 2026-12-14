@@ -120,13 +120,8 @@ const FinanceApp=(()=>{
       shortcut.hidden=!project;
       $('#homeWeddingMeta').textContent=next?next.name+' · '+money(next.amount):'Fornitori, risparmio e previsioni';
     }
-    const payday=$('#homeSalaryAttention');
-    if(payday){
-      const cycle=FinanceEngine.cycleStart(state.settings,now),late=setting('salaryDelayedTo','');
-      const due=late&&late.slice(0,7)===cycle.slice(0,7)?late:cycle;
-      const received=state.movements.some(m=>m.type==='income'&&m.date>=cycle&&m.date<=today()&&(m.salaryGuide===true||norm(m.category)==='stipendio'||/^(stipendio|cedolino|tredicesima|quattordicesima)\b/.test(norm(m.title))));
-      payday.hidden=received||today()<due;
-    }
+    renderActivities(now);
+
 
     $('#accountsStrip').innerHTML=availability.accounts.length?
       availability.accounts.map(a=>{
@@ -138,6 +133,29 @@ const FinanceApp=(()=>{
           '<small class="account-available-note">'+esc(extra)+'</small></button>';
       }).join('')
       :'<div class="home-empty">Nessun conto aggiunto. Puoi crearne uno dalle Impostazioni.</div>';
+  }
+
+  let allActivities=false;
+  function renderActivities(now=new Date()){
+    const host=$('#homeActivities');if(!host)return;
+    const reminders=FinanceEngine.activityReminders(state,now);
+    host.hidden=!reminders.length;
+    const list=$('#homeActivityList'),more=$('#homeActivityMore');
+    $('#homeActivityCount').textContent=reminders.length+' '+(reminders.length===1?'attività':'attività');
+    list.innerHTML=reminders.slice(0,allActivities?reminders.length:3).map(a=>{
+      const action=a.kind==='salary'?'data-open-salary':a.kind==='wedding'?'data-wedding-pay="'+esc(a.supplierId+'|'+a.installmentId)+'"':a.kind==='end'?'data-commitment="'+esc(a.id)+'"':'data-pay-commitment="'+esc(a.id)+'"';
+      const label=a.kind==='salary'?'Conferma accredito':a.kind==='end'?'Verifica':'Registra pagamento';
+      return '<article class="activity-card"><div class="activity-card-head"><div><b>'+esc(a.title)+'</b><small>'+esc(a.detail)+' · '+esc(dueLabel(a.date))+(a.estimated?' · Stima':'')+'</small></div>'+(a.amount!=null?'<strong>'+money(a.amount)+'</strong>':'')+'</div><div class="activity-actions"><button type="button" class="secondary-button" '+action+'>'+label+'</button><button type="button" class="text-button" data-snooze-activity="'+esc(a.key)+'">Domani</button></div></article>';
+    }).join('');
+    more.hidden=reminders.length<=3;more.textContent=allActivities?'Mostra meno':'Mostra tutte ('+reminders.length+')';
+    // No action is removed from the calendar or reserve by snoozing.
+  }
+  async function snoozeActivity(key){
+    const todayDate=new Date(),date=new Date(todayDate);date.setDate(date.getDate()+1);
+    if(!FinanceEngine.activityReminders(state,todayDate).some(a=>a.key===key))return;
+    const previous=setting('activitySnoozes',{})||{},next=Object.fromEntries(Object.entries(previous).filter(([,v])=>typeof v==='string'&&v>today()));
+    next[key]=FinanceEngine.iso(date);
+    await saveSetting('activitySnoozes',next);renderActivities();toast('Promemoria rinviato a domani. Scadenza invariata.');
   }
 
   function isUnclassified(m){return m.type==='expense'&&!m.budgetId&&(!m.category||norm(m.category)==='da classificare')}
@@ -624,7 +642,7 @@ const FinanceApp=(()=>{
   function openGoal(id=null){const g=id?state.goals.find(x=>String(x.id)===String(id)):null;openSheet(g?'Obiettivo':'Nuovo obiettivo',`<form id="goalForm" class="form"><div class="field"><label>Nome</label><input id="goName" value="${esc(g?.name||'')}" required></div><div class="form-grid"><div class="field"><label>Target</label><input id="goTarget" type="number" min="0.01" step="0.01" value="${g?Number(g.target||0).toFixed(2):''}" required></div><div class="field"><label>Già accantonato</label><input id="goCurrent" type="number" min="0" step="0.01" value="${g?Number(g.current||0).toFixed(2):'0.00'}"></div></div><div class="form-grid"><div class="field"><label>Data obiettivo</label><input id="goDate" type="date" value="${g?.targetDate||''}"></div><div class="field"><label>Priorità</label><select id="goPriority"><option ${g?.priority==='Alta'?'selected':''}>Alta</option><option ${g?.priority==='Media'?'selected':''}>Media</option><option ${g?.priority==='Bassa'?'selected':''}>Bassa</option></select></div></div><button class="primary-button">Salva obiettivo</button></form>`);$('#goalForm').onsubmit=async e=>{e.preventDefault();const value={...(g||{}),name:$('#goName').value.trim(),target:Math.max(0,Number($('#goTarget').value||0)),current:Math.max(0,Number($('#goCurrent').value||0)),targetDate:$('#goDate').value,priority:$('#goPriority').value,priorityRank:$('#goPriority').value==='Alta'?1:$('#goPriority').value==='Media'?2:3,completed:false,createdAt:g?.createdAt||today()};if(g){if(value.current>=value.target&&value.target>0)await FinanceDB.remove('goals',g.id);else await FinanceDB.put('goals',value)}else if(value.current<value.target)await FinanceDB.add('goals',value);closeSheet();await refresh(value.current>=value.target?'Obiettivo raggiunto e rimosso':'Obiettivo aggiornato')}}
   function contributeGoal(id){const g=state.goals.find(x=>String(x.id)===String(id));if(!g)return;const source=state.accounts.find(a=>!a.protected)||state.accounts[0],protectedAccount=state.accounts.find(a=>a.protected);openSheet('Accantona',`<form id="contributionForm" class="form"><div class="field"><label>Importo</label><input id="coAmount" type="number" min="0.01" step="0.01" required autofocus></div><div class="field"><label>Da</label><select id="coSource">${accountOptions(source?.id,false)}</select></div><div class="field"><label>Dove metterli</label><select id="coTarget"><option value="">Solo tracciamento (non sposta denaro)</option>${state.accounts.filter(a=>a.protected).map(a=>`<option value="${a.id}" ${protectedAccount?.id===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div><p class="helper">Se scegli un conto protetto viene registrato anche il trasferimento reale.</p><div id="coError" class="inline-error"></div><button class="primary-button">Accantona</button></form>`);$('#contributionForm').onsubmit=async e=>{e.preventDefault();const amount=Number($('#coAmount').value||0),from=state.accounts.find(a=>String(a.id)===$('#coSource').value),to=state.accounts.find(a=>String(a.id)===$('#coTarget').value);if(!from||amount<=0)return;if(Number(from.balance||0)<amount){$('#coError').textContent='Saldo insufficiente sul conto di partenza.';return}if(to){from.balance-=amount;to.balance=Number(to.balance||0)+amount;await FinanceDB.put('accounts',from);await FinanceDB.put('accounts',to);await FinanceDB.add('movements',{type:'transfer',date:today(),title:`Accantonamento ${g.name}`,amount,accountId:from.id,toAccountId:to.id,category:'Accantonamento'})}g.current=Number(g.current||0)+amount;if(Number(g.target||0)>0&&g.current>=Number(g.target)){await FinanceDB.remove('goals',g.id);closeSheet();await refresh('Obiettivo raggiunto e rimosso');return}await FinanceDB.put('goals',g);closeSheet();await refresh('Accantonamento registrato')}}
 
-  function openSettings(){const m=model(),primary=Number(setting('primaryAccountId',m.primary?.id||0)),spending=FinanceEngine.accountAvailability(state).spendingAccountId;openSheet('Impostazioni',`<div class="sheet-section"><h3>Conti</h3><div class="list-card">${state.accounts.filter(a=>!a.archived).map(a=>`<button class="list-row" data-account="${a.id}" type="button"><span class="row-icon">${svg(a.protected?'lock':'wallet')}</span><span class="row-copy"><b>${esc(a.name)}</b><span>${a.protected?'Protetto':esc(a.kind||'Conto')}</span></span><span class="row-value">${money(a.balance)}</span><span class="chevron">›</span></button>`).join('')}</div><button class="text-button" data-new-account type="button">+ Aggiungi conto</button></div><div class="sheet-section"><h3>Stipendio e sicurezza</h3><form id="salarySettings" class="form"><div class="form-grid"><div class="field"><label>Netto mensile</label><input id="setSalary" type="number" min="0" step="0.01" value="${m.salaryNet||''}"></div><div class="field"><label>Prossimo accredito</label><input id="setSalaryDate" type="date" value="${m.salary}"></div></div><div class="field"><label>Conto principale per addebiti</label><select id="setPrimary">${accountOptions(primary,false)}</select></div><p class="helper">I budget sono condivisi fra tutti i portafogli spendibili. Il conto principale è solo il riferimento per gli addebiti senza conto assegnato.</p><button class="secondary-button">Aggiorna</button></form></div><div class="sheet-section"><h3>Categorie spesa extra</h3><div id="categoryChips" class="category-chips">${categoryChips()}</div><div class="category-add"><input id="categoryName" placeholder="Nuova categoria"><button id="addCategory" class="secondary-button" type="button">Aggiungi</button></div><p class="helper">Tracciano spese senza trasformarle in budget mensili.</p></div><div class="sheet-section"><h3>Dati</h3><div class="stack"><button class="secondary-button" data-backup type="button">Esporta backup</button><button class="secondary-button" data-import type="button">Importa backup</button><button class="secondary-button" data-import-plan type="button">Aggiorna piano da file privato</button><p class="helper">Il piano aggiorna saldi e scadenze senza cancellare i movimenti esistenti. Scaricherai prima un backup.</p><button class="danger-button" data-reset type="button">Azzera dati locali</button></div></div>
+  function openSettings(){const m=model(),primary=Number(setting('primaryAccountId',m.primary?.id||0)),spending=FinanceEngine.accountAvailability(state).spendingAccountId;openSheet('Impostazioni',`<div class="sheet-section"><h3>Conti</h3><div class="list-card">${state.accounts.filter(a=>!a.archived).map(a=>`<button class="list-row" data-account="${a.id}" type="button"><span class="row-icon">${svg(a.protected?'lock':'wallet')}</span><span class="row-copy"><b>${esc(a.name)}</b><span>${a.protected?'Protetto':esc(a.kind||'Conto')}</span></span><span class="row-value">${money(a.balance)}</span><span class="chevron">›</span></button>`).join('')}</div><button class="text-button" data-new-account type="button">+ Aggiungi conto</button></div><div class="sheet-section"><h3>Stipendio e sicurezza</h3><form id="salarySettings" class="form"><div class="form-grid"><div class="field"><label>Netto mensile</label><input id="setSalary" type="number" min="0" step="0.01" value="${m.salaryNet||''}"></div><div class="field"><label>Prossimo accredito</label><input id="setSalaryDate" type="date" value="${m.salary}"></div></div><div class="field"><label>Conto principale per addebiti</label><select id="setPrimary">${accountOptions(primary,false)}</select></div><p class="helper">I budget sono condivisi fra tutti i portafogli spendibili. Il conto principale è solo il riferimento per gli addebiti senza conto assegnato.</p><button class="secondary-button">Aggiorna</button></form></div><div class="sheet-section"><h3>Categorie spesa extra</h3><div id="categoryChips" class="category-chips">${categoryChips()}</div><div class="category-add"><input id="categoryName" placeholder="Nuova categoria"><button id="addCategory" class="secondary-button" type="button">Aggiungi</button></div><p class="helper">Tracciano spese senza trasformarle in budget mensili.</p></div><div class="sheet-section"><h3>Dati</h3><div class="stack"><button class="secondary-button" data-backup type="button">Esporta backup</button><button class="secondary-button" data-incremental-import type="button">Applica aggiornamento privato</button><p class="helper">Modifica soltanto le voci previste nel file, dopo la verifica. Saldi e movimenti non vengono toccati.</p><details class="payment-fields"><summary>Ripristino e strumenti avanzati</summary><button class="secondary-button" data-import type="button">Ripristina backup completo</button><button class="secondary-button" data-import-plan type="button">Importa piano completo (precedente formato)</button><p class="helper">Il ripristino sostituisce i dati locali. Prima esporta un backup.</p></details><button class="danger-button" data-reset type="button">Azzera dati locali</button></div></div>
   <div class="sheet-section app-version-panel">
     <h3>Aggiornamenti dell’app</h3>
     <p class="helper">Versione installata: <strong id="finanzeVersionLabel">Rilevamento...</strong></p>
@@ -670,7 +688,19 @@ const FinanceApp=(()=>{
   }
 
   async function exportBackup(){const payload=await FinanceDB.exportAll(),blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`finanze-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup esportato')}
-  async function importBackup(file){if(!file)return;try{await FinanceDB.importAll(JSON.parse(await file.text()));location.reload()}catch{toast('Backup non valido')}}
+  async function importIncremental(file){
+    if(!file)return;
+    try{
+      if(file.size>262144)throw Error('File troppo grande.');
+      const patch=JSON.parse(await file.text());await load();
+      const p=FinanceDB.prepareIncremental(state,patch);
+      if(p.skipped){toast('Aggiornamento già applicato. Nessun dato modificato.');return}
+      const describe=v=>typeof v==='number'?money(v):v===null?'Non impostata':v.archived?'Archiviata':v.active===false?'Disattivata':money(v.amount)+(v.dueDate?' · '+dueLabel(v.dueDate):'')+(v.recurrenceEnd?' · termina '+dueLabel(v.recurrenceEnd):'')+(v.estimated?' · stimata':'');
+      openSheet('Verifica aggiornamento','<p class="helper">Saranno modificate solo queste voci. Nessun saldo o movimento sarà cambiato.</p><div class="allocation-list">'+p.rows.map(row=>'<div class="incremental-row"><b>'+esc(row.label)+'</b><small>Prima: '+esc(describe(row.before))+'</small><small>Dopo: '+esc(describe(row.after))+'</small></div>').join('')+'</div><p id="incrementalError" class="inline-error" role="alert"></p><button id="incrementalApply" type="button" class="primary-button">Applica '+p.rows.length+' modifiche</button><button type="button" class="secondary-button" data-close-sheet>Annulla</button>');
+      $('#incrementalApply').onclick=async()=>{const btn=$('#incrementalApply');if(btn.disabled)return;btn.disabled=true;try{const result=await FinanceDB.applyIncremental(patch);closeSheet();await refresh(result.skipped?'Aggiornamento già applicato':'Aggiornamento applicato');document.dispatchEvent(new Event('finanze:wedding-movements-changed'))}catch(err){$('#incrementalError').textContent=err.message;btn.disabled=false}};
+    }catch(err){toast(err.message||'Aggiornamento non valido')}
+  }
+  async function importBackup(file){if(!file)return;try{const data=JSON.parse(await file.text());if(data.kind==='finanze-incremental-update'){await importIncremental(file);return}if(!confirm('Ripristinare il backup completo? I dati locali attuali saranno sostituiti. Esporta prima un backup di sicurezza.'))return;await FinanceDB.importAll(data);location.reload()}catch{toast('Backup non valido')}}
   async function refresh(message=''){await load();await maintain();await load();render();if(message)toast(message)}
   function switchView(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`));$$('.tab').forEach(t=>{const a=t.dataset.view===(view==='wedding'?'goals':view);t.classList.toggle('active',a);t.setAttribute('aria-current',a?'page':'false')});window.scrollTo({top:0,behavior:'instant'})}
 
@@ -695,8 +725,11 @@ const FinanceApp=(()=>{
       target?.querySelector('h2')?.focus({preventScroll:true});
       return;
     }
+    const snooze=e.target.closest('[data-snooze-activity]');if(snooze){snoozeActivity(snooze.dataset.snoozeActivity).catch(err=>toast(err.message||'Rinvio non riuscito'));return}
+    if(e.target.closest('#homeActivityMore')){allActivities=!allActivities;renderActivities();return}
     if(e.target.closest('[data-open-salary-forecast]')){openSalaryForecast();return}
     if(e.target.closest('[data-open-salary]')){switchView('today');const guide=$('#salaryGuide');guide.open=true;guide.scrollIntoView({block:'start'});$('#salaryGuideAmount')?.focus();return}
+    if(e.target.closest('[data-incremental-import]')){$('#incrementalFileInput').click();return}
     if(e.target.closest('[data-open-expense]')){openQuickAdd('expense');return}
     if(e.target.closest('#movementLoadMore')){movementLimit+=30;renderMovements();return}
     if(e.target.closest('#scheduledExpand')){scheduledExpanded=!scheduledExpanded;renderPlan();return}
@@ -706,7 +739,8 @@ const FinanceApp=(()=>{
     movementLimit=30;
     renderMovements();
   });
-  $('#backupInput').addEventListener('change',e=>importBackup(e.target.files?.[0]));document.addEventListener('keydown',e=>{if(!$('#sheet').classList.contains('open')||$('#weddingDialog')?.open)return;if(e.key==='Escape'){e.preventDefault();closeSheet();return}if(e.key==='Tab'){const nodes=$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],summary', $('#sheet')).filter(x=>x.getClientRects().length);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}})}
+  $('#incrementalFileInput').addEventListener('change',e=>{const file=e.target.files?.[0];e.target.value='';importIncremental(file)});
+  $('#backupInput').addEventListener('change',e=>{const file=e.target.files?.[0];e.target.value='';importBackup(file)});document.addEventListener('keydown',e=>{if(!$('#sheet').classList.contains('open')||$('#weddingDialog')?.open)return;if(e.key==='Escape'){e.preventDefault();closeSheet();return}if(e.key==='Tab'){const nodes=$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],summary', $('#sheet')).filter(x=>x.getClientRects().length);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}})}
 
   document.addEventListener('finanze:wedding-changed',()=>refresh().catch(console.error));
   document.addEventListener('finanze:finance-changed',()=>refresh().catch(err=>{console.error(err);toast('Impossibile aggiornare i saldi')}));
