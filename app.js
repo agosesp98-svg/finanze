@@ -468,6 +468,14 @@ const FinanceApp=(()=>{
     }
     const linked=m.commitmentId!=null||m.liabilityId!=null||m.weddingProjectId||m.salaryGuide||m.expectedIncomeId!=null||m.goalId!=null||state.weddingProjects.some(p=>(p.suppliers||[]).some(s=>(s.installments||[]).some(i=>(i.paymentMovementIds||[]).some(x=>Number(x)===Number(m.id)))));
     const meta='<div class="sheet-section"><h3>'+esc(m.title||'Movimento')+'</h3><div class="kpi-grid"><div class="kpi"><small>Importo</small><strong>'+money(m.amount)+'</strong></div><div class="kpi"><small>Data</small><strong>'+esc(dueLabel(m.date))+'</strong></div></div><p class="helper">'+esc(account?.name||'Portafoglio non disponibile')+' · '+esc(m.category||'Senza categoria')+'</p></div>';
+    if(m.linkedUndo?.version===1){
+      let reason='';try{FinanceDB.prepareLinkedUndo(state,m.id)}catch(err){reason=err.message}
+      openSheet('Dettaglio pagamento',meta+'<p class="helper">Annullare una registrazione ripristina il saldo e la scadenza nell’app. Non annulla un addebito o un bonifico realmente effettuato.</p>'+
+        (reason?'<p class="helper">'+esc(reason)+'</p>':'<button type="button" class="danger-button" id="undoLinkedPayment">Annulla registrazione</button>')+
+        '<p id="undoLinkedError" class="inline-error" role="alert"></p>');
+      const b=$('#undoLinkedPayment');if(b)b.onclick=async()=>{if(b.disabled||!confirm('Annullare solo la registrazione di questo pagamento?'))return;b.disabled=true;try{await FinanceDB.undoLinkedPayment(m.id);closeSheet();await refresh('Registrazione annullata: saldo e scadenza ripristinati');document.dispatchEvent(new Event('finanze:wedding-movements-changed'))}catch(err){const el=$('#undoLinkedError');if(el)el.textContent=err.message;b.disabled=false}};
+      return;
+    }
     if(linked||m.type!=='expense'||FinanceEngine.cycleStart(state.settings,parse(m.date))!==cycle){
       openSheet('Dettaglio movimento',meta+'<p class="helper">'+(linked?'Questo movimento è collegato a un piano. Modificalo dalla relativa funzione per non alterare scadenze o saldi.':'Movimento storico o già riconciliato. Le modifiche monetarie sono disabilitate per proteggere i saldi.')+'</p>'+
         (m.weddingProjectId?'<button type="button" class="secondary-button" data-view="wedding">Apri Matrimonio</button>':m.liabilityId?'<button type="button" class="secondary-button" data-liability="'+esc(m.liabilityId)+'">Apri finanziamento</button>':''));
