@@ -336,6 +336,18 @@ const FinanceEngine=(()=>{
     });
   }
 
+  // A supplier installment remains in its original store; agenda entries are read-only.
+  function weddingObligations(projects=[]){
+    return projects.flatMap(p=>(p.suppliers||[]).filter(s=>!['gift','historical'].includes(s.status)).flatMap(s=>(s.installments||[]).flatMap(i=>{
+      const amount=Math.round(Math.max(0,Number(i.plannedMy||0)-Number(i.paidByMe||0))*100)/100;
+      if(i.historical||!amount)return [];
+      const month=i.planningMonth||i.dueMonth;
+      const date=i.due||(month&&/^\d{4}-\d{2}$/.test(month)?iso(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0,12)):'');
+      if(!date)return [];
+      return [{name:s.name+' · '+i.label,amount,dueDate:date,estimated:!i.due||s.status==='estimate',active:true,manual:true,wedding:true,supplierId:s.id,installmentId:i.id,projectId:p.id,accountId:null}];
+    })));
+  }
+
   function accountAvailability(snapshot={},now=new Date()){
     const {accounts=[],budgets=[],commitments=[],liabilities=[],settings=[]}=snapshot;
     const moneyRound=n=>Math.round((Number(n)||0)*100)/100;
@@ -360,7 +372,8 @@ const FinanceEngine=(()=>{
       const valid=usable.find(a=>Number(a.id)===requested);
       return{accountId:valid?.id??primary?.id??null,assumed:!valid};
     };
-    const tagged=obligations.map(c=>({...c,...linkedAccount(c)}));
+    const manualWedding=weddingObligations(snapshot.weddingProjects||[]).filter(c=>c.dueDate<=salary);
+    const tagged=[...obligations.map(c=>({...c,...linkedAccount(c)})),...manualWedding];
     const rows=openAccounts.map(a=>{
       const dueItems=tagged.filter(c=>Number(c.accountId)===Number(a.id));
       const reservedDue=moneyRound(dueItems.reduce((s,c)=>s+Number(c.amount||0),0));
@@ -377,14 +390,15 @@ const FinanceEngine=(()=>{
     });
     const sum=key=>moneyRound(rows.reduce((s,x)=>s+Number(x[key]||0),0));
     const liquid=moneyRound(rows.filter(a=>!a.protected).reduce((s,a)=>s+a.balance,0));
-    const margin=moneyRound(liquid-sum('reservedDue'));
+    const totalReserved=moneyRound(tagged.reduce((s,c)=>s+Number(c.amount||0),0));
+    const margin=moneyRound(liquid-totalReserved);
     const spendable=Math.max(0,margin);
     return{today,salary,cycleStart:cycleStart(settings,now),
       primaryAccountId:primary?.id??null,spendingAccountId:spending?.id??null,
       primary:rows.find(x=>x.isPrimary)||null,
       spending:rows.find(x=>x.isSpending)||null,accounts:rows,
       obligations:tagged,obligationsCount:tagged.length,
-      totalBalance:sum('balance'),totalReserved:sum('reservedDue'),
+      totalBalance:sum('balance'),totalReserved,manualWeddingReserved:moneyRound(manualWedding.reduce((s,c)=>s+c.amount,0)),
       totalBudget:budgetTotal,totalFree:spendable,liquid,margin,
       totalShortfall:sum('shortfall'),budgetsAssigned:false,
       accountAssignmentInferred:tagged.some(c=>c.assumed),
@@ -503,6 +517,6 @@ const FinanceEngine=(()=>{
     return{changed};
   }
 
-  return{norm,iso,parse,isCashAccount,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
+  return{norm,iso,parse,isCashAccount,weddingObligations,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceEngine;
