@@ -90,6 +90,10 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(async()=>((await FinanceDB.get('settings','salaryForecastByMonth'))?.value||{})['2090-01']===1100);
   await page.waitForSelector('#sheet[aria-hidden=true]',{state:'attached'});
   assert.equal(await balance(),1000);assert.equal(await cash(),100);assert.equal((await ledger()).length,0);
+  // Permanent navigation labels remain visible even in the compact scroll state.
+  await page.evaluate(()=>document.querySelector('.tabbar').classList.add('compact'));
+  assert.ok(await page.locator('.tabbar .tab span').evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).opacity==='1'&&n.getBoundingClientRect().height>0)));
+  await page.evaluate(()=>document.querySelector('.tabbar').classList.remove('compact'));
   // Compact screens: each principal view must fit viewport horizontally.
   await page.setViewportSize({width:320,height:680});
   for(const name of ['today','movements','plan','goals']){
