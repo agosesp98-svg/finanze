@@ -1,5 +1,5 @@
 const FinanceApp=(()=>{
-  const STORES=['accounts','budgets','commitments','expectedIncomes','goals','liabilities','movements','settings'];
+  const STORES=['accounts','budgets','commitments','expectedIncomes','goals','liabilities','movements','settings','weddingProjects'];
   const state=Object.fromEntries(STORES.map(s=>[s,[]]));
   const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
@@ -64,9 +64,9 @@ const FinanceApp=(()=>{
       banner.innerHTML='<span class="status-dot"></span><span>'+message+' per gli addebiti previsti. Controlla prima di spendere.</span>';
     }
     $('#spendCard').classList.remove('danger');
-    $('#spendLabel').textContent='Liquidità totale';
+    $('#spendLabel').textContent='Saldo complessivo';
     $('#spendValue').textContent=money(availability.liquid);
-    $('#spendDaily').textContent='Addebiti '+money(availability.totalReserved);
+    $('#spendDaily').textContent='Impegni '+money(availability.totalReserved);
     $('#spendDays').textContent='Margine '+money(availability.margin);
     $('#spendDays').classList.toggle('negative',availability.margin<0);
     $('#homeSpendingValue').textContent=money(availability.spendingAvailable);
@@ -82,11 +82,11 @@ const FinanceApp=(()=>{
       dueLabel(breakdown.cycleStart)+' – '+dueLabel(FinanceEngine.iso(cycleLast));
     const dues=availability.obligations.slice()
       .sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate)));
-    const dueRows=dues.slice(0,3).map(x=>{
+    const dueRows=dues.slice(0,4).map(x=>{
       const projected=!!x.projected;
       const loan=!!(x.liabilityId||x.liabilityKey);
-      const action=!projected&&x.id
-        ?'data-commitment="'+esc(x.id)+'"'
+      const action=x.wedding?'data-wedding-pay="'+esc(x.supplierId+'|'+x.installmentId)+'"':!projected&&x.id
+        ?'data-pay-commitment="'+esc(x.id)+'"'
         :loan&&x.liabilityId
           ?'data-forecast-liability="'+esc(x.liabilityId)+'" data-forecast-date="'+esc(x.dueDate)+'"'
           :projected&&x.sourceCommitmentId
@@ -98,8 +98,8 @@ const FinanceApp=(()=>{
         ' aria-label="'+esc(x.name+', scadenza '+dueLabel(x.dueDate)+', '+money(x.amount))+'">'+
         '<span class="row-copy"><b>'+esc(x.name)+'</b><span>'+
         (overdue?'Scaduta · ':'')+esc(dueLabel(x.dueDate))+
-        ' · '+esc(account?.name||'Conto da verificare')+
-        (projected?' · Prevista':'')+'</span></span>'+
+        ' · '+esc(x.wedding?'Matrimonio · quota personale':account?.manual?'Pagamento manuale':account?.name||'Conto da verificare')+
+        (x.estimated||projected?' · Stimata':'')+'</span></span>'+
         '<strong class="home-due-amount">'+money(x.amount)+'</strong>'+
         '<span class="chevron" aria-hidden="true">›</span></button>';
     });
@@ -110,8 +110,23 @@ const FinanceApp=(()=>{
     foot.textContent=dues.length
       ?dues.length+' '+(dues.length===1?'scadenza':'scadenze')+' · '+
         money(availability.totalReserved)+' da riservare'+
-        (dues.length>3?' · Mostrate le prime 3':'')
+        (dues.length>4?' · Mostrate le prime 4':'')
       :'';
+
+    const project=state.weddingProjects.find(p=>p.id==='wedding-main');
+    const shortcut=$('#homeWeddingShortcut');
+    if(shortcut){
+      const next=FinanceEngine.weddingObligations(state.weddingProjects).sort((a,b)=>a.dueDate.localeCompare(b.dueDate))[0];
+      shortcut.hidden=!project;
+      $('#homeWeddingMeta').textContent=next?next.name+' · '+money(next.amount):'Fornitori, risparmio e previsioni';
+    }
+    const payday=$('#homeSalaryAttention');
+    if(payday){
+      const cycle=FinanceEngine.cycleStart(state.settings,now),late=setting('salaryDelayedTo','');
+      const due=late&&late.slice(0,7)===cycle.slice(0,7)?late:cycle;
+      const received=state.movements.some(m=>m.type==='income'&&m.date>=cycle&&m.date<=today()&&(m.salaryGuide===true||norm(m.category)==='stipendio'||/^(stipendio|cedolino|tredicesima|quattordicesima)\b/.test(norm(m.title))));
+      payday.hidden=received||today()<due;
+    }
 
     $('#accountsStrip').innerHTML=availability.accounts.length?
       availability.accounts.map(a=>{
@@ -191,7 +206,7 @@ const FinanceApp=(()=>{
 
   function commitmentRow(x){
     const forecast=!!x.projected;
-    const action=forecast?(x.sourceLiabilityId?`data-forecast-liability="${esc(x.sourceLiabilityId)}" data-forecast-date="${esc(x.dueDate)}"`:`data-forecast-commitment="${esc(x.sourceCommitmentId)}" data-forecast-date="${esc(x.dueDate)}"`):`data-commitment="${x.id}"`;
+    const action=x.wedding?`data-wedding-pay="${esc(x.supplierId+'|'+x.installmentId)}"`:forecast?(x.sourceLiabilityId?`data-forecast-liability="${esc(x.sourceLiabilityId)}" data-forecast-date="${esc(x.dueDate)}"`:`data-forecast-commitment="${esc(x.sourceCommitmentId)}" data-forecast-date="${esc(x.dueDate)}"`):`data-commitment="${x.id}"`;
     return `<button class="list-row ${forecast?'forecast-row':''}" ${action} type="button"><span class="row-icon orange">${svg('calendar')}</span><span class="row-copy"><b>${esc(x.name)}</b><span>${dateLong.format(parse(x.dueDate))}${x.cadence?` · ${esc(x.cadence)}`:''}${forecast?' · prevista':x.estimated?' · stimata':''}</span></span><span class="row-value row-value-stack"><strong>${money(x.amount)}</strong><small class="row-date">Scad. ${esc(dueLabel(x.dueDate))}</small></span><span class="chevron">›</span></button>`;
   }
   function openForecast(id,date){
@@ -218,13 +233,13 @@ const FinanceApp=(()=>{
         '<div><small>Liquidità totale</small><strong>'+money(available.liquid)+'</strong></div>'+
         '<div><small>Margine dopo gli impegni</small><strong>'+money(available.margin)+'</strong></div>'+
       '</div>'+
-      '<div class="clean-plan-breakdown"><span>Addebiti da riservare '+money(available.totalReserved)+'</span>'+
+      '<div class="clean-plan-breakdown"><span>Impegni da riservare '+money(available.totalReserved)+'</span>'+
         '<span>Budget residuo '+money(available.totalBudget)+' (non vincolato)</span></div>'+
       '<p class="clean-plan-hint">Sono saldi attuali dopo gli impegni non pagati. I prossimi cicli qui sotto sono invece previsioni basate sullo stipendio.</p>';
 
     $('#budgetList').innerHTML=state.budgets.some(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0)?state.budgets.filter(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0).map(b=>{const target=FinanceEngine.budgetTarget(b),ceiling=FinanceEngine.budgetCeiling(b),spent=Number(b.spent||0),pct=target?spent/target*100:0,cls=spent>ceiling?'danger':spent>target?'over':'';return `<button class="budget-row ${cls}" data-budget="${b.id}" type="button"><div class="budget-top"><b>${esc(b.name)}</b><strong>${money(Math.max(0,target-spent))}</strong></div><div class="budget-sub"><span>Speso ${money(spent)} su ${money(target)}</span><span>${Math.round(pct)}%</span></div><div class="progress blue"><i style="width:${clamp(pct,0,100)}%"></i></div></button>`}).join(''):'<div class="empty">Nessun budget.</div>';
     const allScheduled=FinanceEngine.scheduledCommitments(state.commitments,now,6,state.liabilities);
-    const scheduled=allScheduled.filter(x=>!x.liabilityId&&!x.liabilityKey);
+    const scheduled=[...allScheduled,...FinanceEngine.weddingObligations(state.weddingProjects)].sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate)));
     const count=scheduled.length,visible=scheduledExpanded?scheduled:scheduled.slice(0,5);
     $('#scheduledList').innerHTML=visible.length?visible.map(commitmentRow).join('')
       :'<div class="empty">Nessuna uscita programmata.</div>';
@@ -299,6 +314,9 @@ const FinanceApp=(()=>{
         const rank=g=>Number(g.priorityRank)||(norm(g.priority)==='alta'?1:norm(g.priority)==='media'?2:3);
         return rank(a)-rank(b)||String(a.targetDate||'9999').localeCompare(String(b.targetDate||'9999'));
       });
+    const wedding=state.weddingProjects.find(p=>p.id==='wedding-main');
+    const weddingLink=$('#goalWeddingShortcut');
+    if(weddingLink)$('#goalWeddingMeta').textContent=wedding?'Fornitori, pagamenti e risparmio · '+dueLabel(wedding.date):'Configura il piano dedicato';
     const totalSaved=active.reduce((sum,g)=>sum+Number(g.current||0),0);
     const totalRemaining=active.reduce((sum,g)=>sum+Math.max(0,Number(g.target||0)-Number(g.current||0)),0);
     $('#goalTotalSaved').textContent=money(totalSaved);
@@ -369,7 +387,7 @@ const FinanceApp=(()=>{
     return choices.map(([v,label])=>'<option value="'+v+'"'+(v===chosen?' selected':'')+'>'+label+'</option>').join('');
   }
 
-  function openCommitment(id=null){const item=id?state.commitments.find(x=>String(x.id)===String(id)):null;const linked=item&&(item.liabilityId||item.liabilityKey);const primary=state.accounts.find(a=>Number(a.id)===Number(item?.accountId||setting('primaryAccountId',0)))||state.accounts.find(a=>!a.protected);openSheet(item?'Uscita programmata':'Nuova uscita',`<form id="commitmentForm" class="form"><div class="field"><label>Nome</label><input id="cmName" value="${esc(item?.name||'')}" ${linked?'disabled':''} required></div><div class="form-grid"><div class="field"><label>Importo</label><input id="cmAmount" type="number" min="0.01" step="0.01" value="${item?Number(item.amount||0).toFixed(2):''}" ${linked?'disabled':''} required></div><div class="field"><label>Data</label><input id="cmDate" type="date" value="${item?.dueDate||today()}" ${linked?'disabled':''} required></div></div><div class="field"><label>Conto addebito</label><select id="cmAccount">${accountOptions(primary?.id,false)}</select></div>${linked?'<p class="helper">Importo e data sono gestiti dal piano rate.</p>':`<div class="field"><label>Frequenza</label><select id="cmCadence">${cadenceOptions(item?.cadence)}</select><p class="helper">Prima scadenza: usa la data indicata sopra. Le successive saranno calcolate dalla frequenza scelta.</p></div>`}<div class="form-actions">${item&&item.active!==false?`<button type="button" class="secondary-button" data-pay-commitment="${item.id}">Segna pagata</button>`:'<span></span>'}<button class="primary-button">Salva</button></div></form>`);$('#commitmentForm').onsubmit=async e=>{e.preventDefault();const cadence=linked?item.cadence:$('#cmCadence').value,value={...(item||{}),name:linked?item.name:$('#cmName').value.trim(),amount:linked?item.amount:Number($('#cmAmount').value||0),dueDate:linked?item.dueDate:$('#cmDate').value,cadence,accountId:Number($('#cmAccount').value)||null,active:item?.active!==false,recurring:linked?item.recurring:cadence!=='Una tantum',estimated:item?.estimated||false};if(item)await FinanceDB.put('commitments',value);else await FinanceDB.add('commitments',value);closeSheet();await refresh('Uscita aggiornata')}}
+  function openCommitment(id=null){const item=id?state.commitments.find(x=>String(x.id)===String(id)):null;const linked=item&&(item.liabilityId||item.liabilityKey);const primary=state.accounts.find(a=>Number(a.id)===Number(item?.accountId||setting('primaryAccountId',0)))||state.accounts.find(a=>!a.protected);openSheet(item?'Uscita programmata':'Nuova uscita',`<form id="commitmentForm" class="form"><div class="field"><label>Nome</label><input id="cmName" value="${esc(item?.name||'')}" ${linked?'disabled':''} required></div><div class="form-grid"><div class="field"><label>Importo</label><input id="cmAmount" type="number" min="0.01" step="0.01" value="${item?Number(item.amount||0).toFixed(2):''}" ${linked?'disabled':''} required></div><div class="field"><label>Data</label><input id="cmDate" type="date" value="${item?.dueDate||today()}" ${linked?'disabled':''} required></div></div><div class="field"><label>Portafoglio previsto</label><select id="cmAccount">${accountOptions(primary?.id,false)}</select></div>${linked?'<p class="helper">Importo e data sono gestiti dal piano rate.</p>':`<div class="field"><label>Frequenza</label><select id="cmCadence">${cadenceOptions(item?.cadence)}</select><p class="helper">Prima scadenza: usa la data indicata sopra. Le successive saranno calcolate dalla frequenza scelta.</p></div>`}<div class="form-actions">${item&&item.active!==false?`<button type="button" class="secondary-button" data-pay-commitment="${item.id}">Segna pagata</button>`:'<span></span>'}<button class="primary-button">Salva</button></div></form>`);$('#commitmentForm').onsubmit=async e=>{e.preventDefault();const cadence=linked?item.cadence:$('#cmCadence').value,value={...(item||{}),name:linked?item.name:$('#cmName').value.trim(),amount:linked?item.amount:Number($('#cmAmount').value||0),dueDate:linked?item.dueDate:$('#cmDate').value,cadence,accountId:Number($('#cmAccount').value)||null,active:item?.active!==false,recurring:linked?item.recurring:cadence!=='Una tantum',estimated:item?.estimated||false};if(item)await FinanceDB.put('commitments',value);else await FinanceDB.add('commitments',value);closeSheet();await refresh('Uscita aggiornata')}}
 
   function payCommitment(id){
     const item=state.commitments.find(x=>String(x.id)===String(id));
@@ -390,7 +408,7 @@ const FinanceApp=(()=>{
           Number(item.amount||0).toFixed(2)+'" required></div>'+
       '<div class="field"><label>Data del pagamento</label>'+
         '<input id="payDate" type="date" value="'+today()+'" required></div>'+
-      '<div class="field"><label>Conto addebitato</label>'+
+      '<div class="field"><label>Portafoglio utilizzato</label>'+
         '<select id="payAccount">'+accountOptions(preferred?.id,false)+'</select></div>'+
       '<p class="helper">Registrando il pagamento, il saldo del conto diminuirà di questo importo. Non registrarlo una seconda volta se hai già inserito la spesa.</p>'+
       '<div id="payError" class="inline-error" role="alert"></div>'+
@@ -432,7 +450,7 @@ const FinanceApp=(()=>{
       '<div class="field"><label>Rate totali</label><input id="liTotalCount" type="number" min="0" step="1" value="'+(l.installmentsTotal??'')+'"></div></div>'+
       '<div class="form-grid form-grid-final-dates"><div class="field"><label>Pagamento finale</label><input id="liFinalPayment" type="number" min="0" step="0.01" value="'+(Number(l.finalPayment||0)||'')+'"></div>'+
       '<div class="field"><label>Data pagamento finale</label><input id="liFinalDate" type="date" value="'+esc(l.finalPaymentDate||'')+'"></div></div>'+
-      '<div class="field"><label>Conto addebito</label><select id="liAccount"><option value="">Conto principale</option>'+accountOptions(l.accountId,false)+'</select></div>'+
+      '<div class="field"><label>Portafoglio previsto</label><select id="liAccount"><option value="">Conto principale</option>'+accountOptions(l.accountId,false)+'</select></div>'+
       '<div class="loan-editor-state"><h3>Stato del finanziamento</h3>'+statusNote+
       '<label class="loan-check-row"><span><b>Completato</b><small>Se attivo, non prevede altre rate</small></span><input id="liCompleted" type="checkbox" '+(l.completed?'checked':'')+'></label>'+
       '<label class="loan-check-row"><span><b>Archiviato</b><small>Escluso dal piano e dalle previsioni</small></span><input id="liArchived" type="checkbox" '+(l.archived?'checked':'')+'></label>'+
@@ -536,7 +554,7 @@ const FinanceApp=(()=>{
     const dueRows=due.map(d=>{
       const account=v.accounts.find(a=>Number(a.id)===Number(d.accountId));
       return '<div class="allocation-row availability-due-line"><span><b>'+esc(d.name)+'</b>'+
-        '<small>'+esc(dueLabel(d.dueDate))+' · '+esc(account?.name||'Conto da verificare')+
+        '<small>'+esc(dueLabel(d.dueDate))+' · '+esc(d.wedding?'Matrimonio · quota personale':account?.name||'Conto da verificare')+
         (d.projected?' · Previsione':'')+(d.assumed?' · Conto attribuito automaticamente':'')+
         '</small></span><strong>'+money(d.amount)+'</strong></div>';
     }).join('');
@@ -556,7 +574,7 @@ const FinanceApp=(()=>{
   async function exportBackup(){const payload=await FinanceDB.exportAll(),blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`finanze-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup esportato')}
   async function importBackup(file){if(!file)return;try{await FinanceDB.importAll(JSON.parse(await file.text()));location.reload()}catch{toast('Backup non valido')}}
   async function refresh(message=''){await load();await maintain();await load();render();if(message)toast(message)}
-  function switchView(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`));$$('.tab').forEach(t=>{const a=t.dataset.view===view;t.classList.toggle('active',a);t.setAttribute('aria-current',a?'page':'false')});window.scrollTo({top:0,behavior:'instant'})}
+  function switchView(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`));$$('.tab').forEach(t=>{const a=t.dataset.view===(view==='wedding'?'goals':view);t.classList.toggle('active',a);t.setAttribute('aria-current',a?'page':'false')});window.scrollTo({top:0,behavior:'instant'})}
 
   function bind(){document.addEventListener('click',e=>{
     const jump=e.target.closest('[data-jump-loans]');
@@ -564,6 +582,7 @@ const FinanceApp=(()=>{
       closeSheet();
       switchView('plan');
       const title=$('#loanManagementTitle');
+      const panel=title?.closest('details');if(panel)panel.open=true;
       if(title)requestAnimationFrame(()=>{
         title.scrollIntoView({block:'start',behavior:'smooth'});
         title.focus({preventScroll:true});
@@ -573,10 +592,12 @@ const FinanceApp=(()=>{
     const planJump=e.target.closest('[data-plan-jump]');
     if(planJump){
       const target=document.getElementById(planJump.dataset.planJump);
+      if(target){const panel=target.closest('details');if(panel)panel.open=true;}
       target?.scrollIntoView({block:'start',behavior:'smooth'});
       target?.querySelector('h2')?.focus({preventScroll:true});
       return;
     }
+    if(e.target.closest('[data-open-salary]')){switchView('today');const guide=$('#salaryGuide');guide.open=true;guide.scrollIntoView({block:'start'});$('#salaryGuideAmount')?.focus();return}
     if(e.target.closest('[data-open-expense]')){openQuickAdd('expense');return}
     if(e.target.closest('#movementLoadMore')){movementLimit+=30;renderMovements();return}
     if(e.target.closest('#scheduledExpand')){scheduledExpanded=!scheduledExpanded;renderPlan();return}
