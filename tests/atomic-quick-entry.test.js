@@ -76,6 +76,16 @@ global.indexedDB={open(){const req={result:{transaction(names){
  const later=tables.movements.at(-1);await assert.rejects(()=>DB.undoLinkedPayment(weddingPayment.id));
  await DB.undoLinkedPayment(later.id);await DB.undoLinkedPayment(weddingPayment.id);
  assert.deepEqual(tables.weddingProjects[0].suppliers[1].installments[0],originalInstallment);assert.deepEqual(tables.accounts,initial);
+ // Final settlement must match the confirmed quote and follow unpaid installments.
+ tables.liabilities.push({id:10,name:'Loan final',monthly:10,installmentsRemaining:1,nextDueDate:'2027-01-15',recurrenceEnd:'2027-01-15',finalPayment:20,finalPaymentDate:'2027-01-16'});
+ tables.commitments.push({id:100,name:'Loan final',amount:10,dueDate:'2027-01-15',active:true,liabilityId:10,accountId:1},{id:101,name:'Final amount',amount:20,dueDate:'2027-01-16',active:true,liabilityId:10,accountId:1});
+ await assert.rejects(()=>DB.payScheduledCommitment(101,1,20,now));assert.deepEqual(tables.accounts,initial);
+ await DB.payScheduledCommitment(100,1,10,now);
+ await assert.rejects(()=>DB.payScheduledCommitment(101,1,15,now));
+ await DB.payScheduledCommitment(101,1,20,now);
+ assert.equal(tables.liabilities.find(x=>x.id===10).completed,true);
+ await DB.undoLinkedPayment(tables.movements.at(-1).id);assert.equal(tables.liabilities.find(x=>x.id===10).monthlyPhaseComplete,true);
+ await DB.undoLinkedPayment(tables.movements.at(-1).id);assert.deepEqual(tables.accounts,initial);
  console.log('Atomic linked payment reversal, successor rollback and conflict protection: OK');
  console.log('Atomic quick entries, rollback, undo, linked-movement protection, incremental conflict and idempotence: OK');
 })().catch(err=>{console.error(err);process.exitCode=1});
