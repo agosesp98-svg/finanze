@@ -18,7 +18,8 @@ const server=http.createServer((req,res)=>{
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,locale:'it-IT',timezoneId:'Europe/Rome',reducedMotion:'reduce',serviceWorkers:'block'});
   await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
   const page=await context.newPage(),errors=[];
-  page.on('pageerror',err=>errors.push(err.message));
+  await page.clock.setFixedTime(new Date('2027-01-15T12:00:00+01:00'));
+  page.on('pageerror',err=>{errors.push(err.message);console.error('Browser error:',err.message)});
   page.on('dialog',d=>d.accept());
   const wait=()=>page.waitForSelector('#boot.hide',{state:'attached'});
   await page.goto(origin);await wait();
@@ -37,7 +38,7 @@ const server=http.createServer((req,res)=>{
   });
   await page.reload();await wait();
   await page.locator('#spendValue').waitFor();
-  await page.waitForFunction(()=>document.querySelector('#spendValue').textContent.includes('1.060'));
+  assert.equal(await page.locator('#spendValue').textContent(),await page.evaluate(()=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(1060)));
   assert.equal(await page.locator('.tabbar .tab').count(),4);
   const balance=()=>page.evaluate(async()=>Number((await FinanceDB.get('accounts',1)).balance));
   const cash=()=>page.evaluate(async()=>Number((await FinanceDB.get('accounts',2)).balance));
@@ -46,12 +47,12 @@ const server=http.createServer((req,res)=>{
   await page.locator('#homeActivityList [data-pay-commitment="1"]').click();
   await page.locator('#payForm button[type=submit]').click();
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',1)).balance)===980);
-  await page.waitForSelector('#sheet[aria-hidden=true]');
+  await page.waitForSelector('#sheet[aria-hidden=true]',{state:'attached'});
   await page.locator('.tabbar [data-view=movements]').click();
   await page.locator('#movementList [data-movement]').first().click();
   await page.locator('#undoLinkedPayment').click();
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',1)).balance)===1000);
-  await page.waitForSelector('#sheet[aria-hidden=true]');
+  await page.waitForSelector('#sheet[aria-hidden=true]',{state:'attached'});
   assert.equal((await ledger()).length,0);
   // Phrase, confirmation, immediate undo.
   await page.locator('.tabbar [data-view=today]').click();
@@ -79,13 +80,13 @@ const server=http.createServer((req,res)=>{
   await page.locator('.tabbar [data-view=plan]').click();
   await page.locator('[data-open-salary-forecast]').click();
   await page.keyboard.press('Tab');await page.keyboard.press('Escape');
-  await page.waitForSelector('#sheet[aria-hidden=true]');
+  await page.waitForSelector('#sheet[aria-hidden=true]',{state:'attached'});
   // Apply a private incremental file and verify no movements or account changes.
   const p={kind:'finanze-incremental-update',version:1,patchId:'browser-fixture',operations:[{type:'salary',month:'2090-01',expected:null,amount:1100}]};
   await page.locator('#incrementalFileInput').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
   await page.locator('#incrementalApply').click();
   await page.waitForFunction(async()=>((await FinanceDB.get('settings','salaryForecastByMonth'))?.value||{})['2090-01']===1100);
-  await page.waitForSelector('#sheet[aria-hidden=true]');
+  await page.waitForSelector('#sheet[aria-hidden=true]',{state:'attached'});
   assert.equal(await balance(),1000);assert.equal(await cash(),100);assert.equal((await ledger()).length,0);
   // Compact screens: each principal view must fit viewport horizontally.
   await page.setViewportSize({width:320,height:680});
