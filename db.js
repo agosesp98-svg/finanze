@@ -547,6 +547,77 @@ const FinanceDB=(()=>{
     });
   }
 
-  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation};
+  // Update one forecast and its backward-compatible wedding export in one transaction.
+  async function setSalaryForecast(month,amount){
+    const value=Math.round(Number(amount)*100)/100;
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!Number.isFinite(value)||value<0||value>10000000)
+      throw Error('Controlla mese e importo.');
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['settings','weddingProjects'],'readwrite'),settings=tx.objectStore('settings'),projects=tx.objectStore('weddingProjects');
+      tx.oncomplete=()=>resolve(value);tx.onabort=()=>reject(tx.error||Error('Aggiornamento annullato.'));
+      const request=settings.get('salaryForecastByMonth');
+      request.onsuccess=()=>{
+        const previous=request.result?.value||{};
+        const getProject=projects.get('wedding-main');
+        getProject.onsuccess=()=>{
+          const p=getProject.result;
+          const map={...(p?.forecast?.incomes||{}),...previous,[month]:value};
+          settings.put({key:'salaryForecastByMonth',value:map});
+          if(p){p.forecast={...(p.forecast||{}),incomes:map};projects.put(p)}
+        };
+      };
+    });
+  }
+
+  // Ordinary movement writes are atomic across account, budget and ledger.
+  async function recordMovement(input){
+    const sum=Math.round(Number(input?.amount)*100)/100,aid=Number(input?.accountId),kind=input?.type;
+    const bid=input?.budgetId==null?null:Number(input.budgetId);
+    if(!Number.isFinite(sum)||sum<=0||!Number.isInteger(aid)||aid<=0||
+      !['expense','income'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(input.date))
+      throw Error('Controlla importo, portafoglio e data.');
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['accounts','budgets','movements'],'readwrite'),accounts=tx.objectStore('accounts'),budgets=tx.objectStore('budgets'),movements=tx.objectStore('movements');
+      let fault=null,newId=null;
+      const fail=msg=>{fault=Error(msg);tx.abort()};
+      tx.oncomplete=()=>resolve(newId);tx.onabort=()=>reject(fault||tx.error||Error('Registrazione annullata.'));
+      accounts.get(aid).onsuccess=e=>{
+        const a=e.target.result;if(!a||a.archived)return fail('Portafoglio non disponibile.');
+        if(kind==='expense'&&Number(a.balance||0)<sum)return fail('Saldo insufficiente su questo conto.');
+        const finish=b=>{
+          accounts.put({...a,balance:Math.round((Number(a.balance||0)+(kind==='income'?sum:-sum))*100)/100});
+          if(b)budgets.put({...b,spent:Math.round((Number(b.spent||0)+sum)*100)/100});
+          const add=movements.add({type:kind,date:input.date,title:String(input.title||'').trim()||(kind==='expense'?'Spesa':'Entrata'),amount:sum,accountId:aid,budgetId:b?.id??null,category:b?.name||String(input.category||'')});
+          add.onsuccess=()=>{newId=add.result};
+        };
+        if(kind==='expense'&&bid!==null){budgets.get(bid).onsuccess=e=>{const b=e.target.result;if(!b||b.archived)return fail('Categoria non disponibile.');finish(b)}}else finish(null);
+      };
+    });
+  }
+  async function recordTransfer(input){
+    const sum=Math.round(Number(input?.amount)*100)/100,fromId=Number(input?.accountId),toId=Number(input?.toAccountId);
+    if(!Number.isFinite(sum)||sum<=0||!Number.isInteger(fromId)||!Number.isInteger(toId)||fromId<=0||toId<=0||fromId===toId||!/^\d{4}-\d{2}-\d{2}$/.test(input.date))
+      throw Error('Controlla conti, importo e data.');
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['accounts','movements'],'readwrite'),accounts=tx.objectStore('accounts'),movements=tx.objectStore('movements');
+      let fault=null,newId=null;const fail=msg=>{fault=Error(msg);tx.abort()};
+      tx.oncomplete=()=>resolve(newId);tx.onabort=()=>reject(fault||tx.error||Error('Trasferimento annullato.'));
+      accounts.get(fromId).onsuccess=e=>{
+        const from=e.target.result;if(!from||from.archived||Number(from.balance||0)<sum)return fail('Conto di partenza non disponibile o saldo insufficiente.');
+        accounts.get(toId).onsuccess=e=>{
+          const to=e.target.result;if(!to||to.archived)return fail('Conto di destinazione non disponibile.');
+          accounts.put({...from,balance:Math.round((Number(from.balance||0)-sum)*100)/100});
+          accounts.put({...to,balance:Math.round((Number(to.balance||0)+sum)*100)/100});
+          const add=movements.add({type:'transfer',date:input.date,title:'Trasferimento '+from.name+' → '+to.name,amount:sum,accountId:fromId,toAccountId:toId,category:'Trasferimento'});
+          add.onsuccess=()=>{newId=add.result};
+        };
+      };
+    });
+  }
+
+  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceDB;
