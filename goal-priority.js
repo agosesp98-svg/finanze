@@ -25,7 +25,7 @@ const FinanceGoalPriority=(()=>{
     const count=Math.max(1,Math.min(48,Math.floor(Number(monthCount)||36)));
 
     function scenario(salaryNet){
-      const adjusted={...snapshot,settings:[...settings.filter(x=>x.key!=='salaryNet'),{key:'salaryNet',value:salaryNet}]};
+      const adjusted={...snapshot,useSalaryForecast:false,excludeWeddingObligations:true,settings:[...settings.filter(x=>x.key!=='salaryNet'),{key:'salaryNet',value:salaryNet}]};
       const balances=new Map(goals.map(g=>[g.id,Number(g.current||0)]));
       const months=[];
       for(let index=0;index<count;index++){
@@ -70,7 +70,7 @@ const FinanceGoalPriority=(()=>{
       continuationAssumption:String(read('employmentContinuation','unconfirmed')),
       goals:cautious.map((g,i)=>({...g,optimisticForecast:higher[i]?.forecast??g.forecast,optimisticGap:higher[i]?.gap??g.gap})),
       nextMonths:(()=>{
-        const adjusted={...snapshot,settings:[...settings.filter(x=>x.key!=='salaryNet'),{key:'salaryNet',value:salaryLow}]};
+        const adjusted={...snapshot,useSalaryForecast:false,excludeWeddingObligations:true,settings:[...settings.filter(x=>x.key!=='salaryNet'),{key:'salaryNet',value:salaryLow}]};
         return Array.from({length:6},(_,i)=>{
           const date=new Date(start.getFullYear(),start.getMonth()+i,1,12);
           const m=engine.monthBreakdown(adjusted,monthKey(iso(date)),date);
