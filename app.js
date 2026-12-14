@@ -483,21 +483,26 @@ const FinanceApp=(()=>{
       '<form id="payForm" class="form">'+
       '<p class="helper"><b>'+esc(item.name)+'</b> · rata prevista il '+
         esc(dueLabel(item.dueDate))+(item.estimated?' · importo o data stimati':'')+'</p>'+(item.note?'<p class="helper">'+esc(item.note)+'</p>':'')+
-      '<div class="field"><label>Importo effettivamente pagato</label>'+
+      '<div class="payment-preview"><small>Da confermare</small><strong>'+money(item.amount)+'</strong><span>'+esc(preferred?.name||'Scegli portafoglio')+' · '+esc(dueLabel(today()))+'</span></div>'+
+      '<details class="payment-fields"><summary>Modifica importo, data o portafoglio</summary>'+
+      '<div class="field"><label for="payAmount">Importo effettivamente pagato</label>'+
         '<input id="payAmount" type="number" min="0.01" step="0.01" value="'+
           Number(item.amount||0).toFixed(2)+'" required></div>'+
-      '<div class="field"><label>Data del pagamento</label>'+
+      '<div class="field"><label for="payDate">Data del pagamento</label>'+
         '<input id="payDate" type="date" value="'+today()+'" required></div>'+
-      '<div class="field"><label>Portafoglio utilizzato</label>'+
-        '<select id="payAccount">'+accountOptions(preferred?.id,false)+'</select></div>'+
+      '<div class="field"><label for="payAccount">Portafoglio utilizzato</label>'+
+        '<select id="payAccount">'+accountOptions(preferred?.id,false)+'</select></div></details>'+
       '<p class="helper">Registrando il pagamento, il saldo del conto diminuirà di questo importo. Non registrarlo una seconda volta se hai già inserito la spesa.</p>'+
       '<div id="payError" class="inline-error" role="alert"></div>'+
       '<button class="primary-button" type="submit">Conferma pagamento</button></form>');
+    const preview=()=>{const p=$('.payment-preview'),a=state.accounts.find(x=>String(x.id)===$('#payAccount').value);p.querySelector('strong').textContent=money(Number($('#payAmount').value)||0);p.querySelector('span').textContent=(a?.name||'Scegli portafoglio')+' · '+dueLabel($('#payDate').value)};
+    $('#payForm').addEventListener('input',preview);$('#payForm').addEventListener('change',preview);
     $('#payForm').onsubmit=async e=>{
       e.preventDefault();
       const sum=Number($('#payAmount').value),accountId=Number($('#payAccount').value),
         paymentDate=$('#payDate').value,btn=$('#payForm button[type="submit"]');
-      if(!sum||sum<=0||!paymentDate||!accountId){
+      if(btn.disabled)return;
+      if(!sum||sum<=0||!paymentDate||paymentDate>today()||!accountId){
         $('#payError').textContent='Inserisci importo, data e conto.';return;
       }
       const account=state.accounts.find(x=>Number(x.id)===accountId);
@@ -509,7 +514,7 @@ const FinanceApp=(()=>{
         await FinanceDB.payScheduledCommitment(item.id,accountId,sum,paymentDate);
         closeSheet();await refresh('Rata pagata e saldo aggiornato');
       }catch(err){
-        $('#payError').textContent=err.message||'Impossibile registrare il pagamento.';
+        $('#payError').textContent=err.message||'Impossibile registrare il pagamento.';$('.payment-fields').open=true;
         btn.disabled=false;
       }
     };
