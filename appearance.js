@@ -37,7 +37,7 @@
       <div class="settings-group">
         <label class="switch-row"><span><b>Liquid Glass</b><small>Trasparenze, profondità e riflessi dinamici</small></span><input id="prefGlass" class="ios-switch" type="checkbox" ${prefs.glass?'checked':''}></label>
         <label class="switch-row"><span><b>Animazioni fluide</b><small>Transizioni spring e feedback al tocco</small></span><input id="prefMotion" class="ios-switch" type="checkbox" ${prefs.motion?'checked':''}></label>
-        <label class="switch-row"><span><b>Tab bar dinamica</b><small>Si compatta mentre scorri, come su iOS</small></span><input id="prefAdaptiveTab" class="ios-switch" type="checkbox" ${prefs.adaptiveTab?'checked':''}></label>
+
       </div>
       <p class="helper appearance-helper">Le preferenze grafiche restano su questo dispositivo e non modificano i tuoi dati finanziari.</p>
     </div>`;
@@ -90,8 +90,7 @@
       requestAnimationFrame(()=>{
         const y=window.scrollY,down=y>lastY+4,up=y<lastY-4,tab=$('.tabbar'),top=$('.topbar');
         top?.classList.toggle('scrolled',y>8);
-        if(tab&&prefs.adaptiveTab&&y>90){if(down)tab.classList.add('compact');if(up)tab.classList.remove('compact')}
-        else tab?.classList.remove('compact');
+        tab?.classList.remove('compact');
         lastY=y;scrollTick=false;
       });
     },{passive:true});
