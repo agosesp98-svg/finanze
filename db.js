@@ -227,6 +227,13 @@ const FinanceDB=(()=>{
               (item.liabilityKey&&l.scheduleKey===item.liabilityKey));
             commitments.getAll().onsuccess=e=>{
               const others=e.target.result;
+              const finalSettlement=related&&Number(related.finalPayment||0)>0&&related.finalPaymentDate===item.dueDate&&Math.abs(Number(item.amount||0)-Number(related.finalPayment||0))<.02;
+              if(finalSettlement){
+                if(Math.abs(sum-Number(related.finalPayment))>.005)return fail('Il saldo finale non coincide con il conteggio previsto. Aggiorna il finanziamento prima di chiuderlo.');
+                const priorOpen=others.some(x=>x.id!==id&&!x.archived&&x.active!==false&&!x.paidDate&&x.dueDate<item.dueDate&&
+                  (Number(x.liabilityId)===Number(related.id)||!!(related.scheduleKey&&x.liabilityKey===related.scheduleKey)));
+                if(priorOpen)return fail('C’è una rata precedente ancora aperta. Confermala prima di registrare il saldo finale.');
+              }
               accounts.put({...account,balance:Math.round((Number(account.balance||0)-sum)*100)/100});
               const paid={...item,accountId:aid,active:false,paidDate:date,paidAmount:sum};
               commitments.put(paid);
