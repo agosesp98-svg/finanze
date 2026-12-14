@@ -1,0 +1,19 @@
+name: Finanze 2 beta validation
+on:
+  push:
+    branches: [finanze-2-ux]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JavaScript
+        run: |
+          for f in *.js; do node --check "$f"; done
+      - name: Financial and UI regressions
+        run: |
+          set -e
+          for f in tests/*.test.js; do node "$f"; done
