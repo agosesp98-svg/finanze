@@ -48,6 +48,9 @@ global.indexedDB={open(){const req={result:{transaction(names){
  await assert.rejects(()=>DB.applyIncremental(stale));assert.equal(tables.weddingProjects[0].forecast.incomes['2027-02'],800);assert.equal(tables.commitments[0].amount,25);
  const stop={...patch,patchId:'synthetic-stop',operations:[{type:'commitment',id:1,expected:{name:'Service',amount:25,dueDate:'2027-01-15',active:true},changes:{active:false}}]};
  await DB.applyIncremental(stop);assert.equal(tables.commitments[0].recurrenceStopped,true);assert.equal(FinanceEngine.scheduledCommitments(tables.commitments,new Date(2027,0,15,12)).length,0);
+ const add={...patch,patchId:'synthetic-add',operations:[{type:'addCommitment',name:'New service',amount:12,dueDate:'2027-02-01',cadence:'Mensile',accountId:1}]};
+ await DB.applyIncremental(add);assert.equal(tables.commitments.length,2);assert.equal(tables.commitments[1].amount,12);
+ await assert.rejects(()=>DB.applyIncremental({...add,patchId:'synthetic-add-duplicate'}));
  const forbidden={...patch,patchId:'synthetic-forbidden',operations:[{type:'account',id:1,balance:500}]};await assert.rejects(()=>DB.applyIncremental(forbidden));assert.deepEqual(tables.accounts,accounts);
  console.log('Atomic quick entries, rollback, undo, linked-movement protection, incremental conflict and idempotence: OK');
 })().catch(err=>{console.error(err);process.exitCode=1});
