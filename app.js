@@ -587,23 +587,27 @@ const FinanceApp=(()=>{
       Number(a.id)===Number(item.accountId||linked?.accountId||setting('primaryAccountId',0)))||
       state.accounts.find(a=>!a.archived&&!a.protected);
     openSheet('Registra pagamento',
-      '<form id="payForm" class="form">'+
-      '<p class="helper"><b>'+esc(item.name)+'</b> · rata prevista il '+
-        esc(dueLabel(item.dueDate))+(item.estimated?' · importo o data stimati':'')+'</p>'+(item.note?'<p class="helper">'+esc(item.note)+'</p>':'')+
-      '<div class="payment-preview"><small>Da confermare</small><strong>'+money(item.amount)+'</strong><span>'+esc(preferred?.name||'Scegli portafoglio')+' · '+esc(dueLabel(today()))+'</span></div>'+
-      '<details class="payment-fields"><summary>Modifica importo, data o portafoglio</summary>'+
-      '<div class="field"><label for="payAmount">Importo effettivamente pagato</label>'+
-        '<input id="payAmount" type="number" min="0.01" step="0.01" value="'+
-          Number(item.amount||0).toFixed(2)+'" required></div>'+
-      '<div class="field"><label for="payDate">Data del pagamento</label>'+
-        '<input id="payDate" type="date" value="'+today()+'" required></div>'+
-      '<div class="field"><label for="payAccount">Portafoglio utilizzato</label>'+
-        '<select id="payAccount">'+accountOptions(preferred?.id,false)+'</select></div></details>'+
-      '<p class="helper">Registrando il pagamento, il saldo del conto diminuirà di questo importo. Non registrarlo una seconda volta se hai già inserito la spesa.</p>'+
+      '<form id="payForm" class="form pay-form">'+
+      '<div class="pay-hero"><b>'+esc(item.name)+'</b><span>Scadenza '+esc(dueLabel(item.dueDate))+(item.estimated?' · stimata':'')+'</span>'+
+        '<label class="pay-amount"><span class="visually-hidden">Importo pagato in euro</span>'+
+        '<input id="payAmount" type="number" inputmode="decimal" min="0.01" step="0.01" value="'+Number(item.amount||0).toFixed(2)+'" required>'+
+        '<i aria-hidden="true">€</i></label><small>Tocca l’importo per cambiarlo</small></div>'+
+      (item.note?'<p class="helper">'+esc(item.note)+'</p>':'')+
+      '<div class="pay-rows">'+
+        '<div class="pay-row"><label for="payDate">Pagato il</label><input id="payDate" type="date" max="'+today()+'" value="'+today()+'" required></div>'+
+        '<div class="pay-row"><label for="payAccount">Da</label><select id="payAccount">'+accountOptions(preferred?.id,false).replace(/ · [^<]*(?=<\/option>)/g,'')+'</select></div>'+
+      '</div>'+
+      '<p class="pay-after" aria-live="polite"></p>'+
       '<div id="payError" class="inline-error" role="alert"></div>'+
-      '<button class="primary-button" type="submit">Conferma pagamento</button></form>');
-    const preview=()=>{const p=$('.payment-preview'),a=state.accounts.find(x=>String(x.id)===$('#payAccount').value);p.querySelector('strong').textContent=money(Number($('#payAmount').value)||0);p.querySelector('span').textContent=(a?.name||'Scegli portafoglio')+' · '+dueLabel($('#payDate').value)};
-    $('#payForm').addEventListener('input',preview);$('#payForm').addEventListener('change',preview);
+      '<button class="primary-button" type="submit">Conferma pagamento</button>'+
+      '<p class="helper pay-note">Se l’hai già inserita come spesa, non registrarla di nuovo.</p></form>');
+    const preview=()=>{const amount=$('#payAmount'),sum=Number(amount.value)||0,acc=state.accounts.find(x=>String(x.id)===$('#payAccount').value),out=$('.pay-after');
+      amount.style.width=Math.max(4,amount.value.length+.3)+'ch';
+      if(!acc){out.textContent='';return}
+      const left=Number(acc.balance||0)-sum,short=left<-0.00001;
+      out.classList.toggle('short',short);
+      out.innerHTML='<span>'+(short?'Saldo insufficiente, mancano':'Su '+esc(acc.name)+' resteranno')+'</span><b>'+money(Math.abs(left))+'</b>'};
+    $('#payForm').addEventListener('input',preview);$('#payForm').addEventListener('change',preview);preview();
     $('#payForm').onsubmit=async e=>{
       e.preventDefault();
       const sum=Number($('#payAmount').value),accountId=Number($('#payAccount').value),
@@ -621,7 +625,7 @@ const FinanceApp=(()=>{
         await FinanceDB.payScheduledCommitment(item.id,accountId,sum,paymentDate);
         closeSheet();await refresh('Rata pagata e saldo aggiornato');
       }catch(err){
-        $('#payError').textContent=err.message||'Impossibile registrare il pagamento.';$('.payment-fields').open=true;
+        $('#payError').textContent=err.message||'Impossibile registrare il pagamento.';
         btn.disabled=false;
       }
     };

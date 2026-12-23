@@ -245,3 +245,32 @@ main{touch-action:pan-y pinch-zoom;transition:transform .5s cubic-bezier(.22,1,.
 .wallet-cards .art-foto .wallet-heading,.wallet-cards .art-foto .account-available-note{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .wallet-cards .art-foto .account-card strong{position:absolute;left:7%;bottom:17%;margin:0;padding:3px 12px;border-radius:99px;background:rgba(12,12,16,.74);color:#fff!important;font-size:24px}
 .card-image-field input{min-height:44px;width:100%}
+
+/* iOS dà ai campi data una larghezza propria che esce dal riquadro: va tolto lo stile nativo */
+input[type="date"],.sheet input[type="date"]{-webkit-appearance:none;appearance:none;box-sizing:border-box;min-width:0;max-width:100%;min-height:48px}
+input[type="date"]::-webkit-date-and-time-value{min-height:1.4em;margin:0;text-align:left}
+
+/* Registra pagamento */
+.pay-form{display:grid;gap:14px}
+.pay-hero{display:grid;justify-items:center;gap:2px;text-align:center;padding:6px 0 4px;min-width:0}
+.pay-hero b{font-size:17px;overflow-wrap:anywhere}
+.pay-hero span,.pay-hero small{font-size:13px;color:var(--secondary)}
+.pay-amount{display:flex;align-items:baseline;justify-content:center;max-width:100%;margin:10px 0 2px;border-bottom:2px solid var(--separator)}
+.pay-amount:focus-within{border-color:var(--blue)}
+.sheet .pay-amount input{-moz-appearance:textfield;appearance:textfield;min-width:0;max-width:100%;border:0;background:none;box-shadow:none;outline:0;padding:0;margin:0;text-align:right;color:var(--text);font-family:inherit;font-size:48px!important;line-height:1.2;height:auto;min-height:0;border-radius:0;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pay-amount input::-webkit-inner-spin-button{-webkit-appearance:none}
+.pay-amount i{font-style:normal;font-size:28px;font-weight:700;margin-left:6px}
+.pay-rows{border:1px solid var(--separator);border-radius:18px;background:var(--surface-solid);overflow:hidden}
+.pay-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0 14px;min-width:0}
+.pay-row+.pay-row{border-top:1px solid var(--separator)}
+.pay-row label{flex:none;font-weight:650;font-size:15px}
+.sheet .pay-row input,.sheet .pay-row select{flex:1 1 0;width:0;min-width:0;border:0;background:transparent;box-shadow:none;padding:0;margin:0;color:var(--text);font:inherit;font-size:16px;text-align:right;text-align-last:right}
+.sheet .pay-row input[type="date"]::-webkit-date-and-time-value{text-align:right}
+.sheet .pay-row input[type="date"]{line-height:48px;text-align:right}
+.pay-after{display:flex;justify-content:space-between;gap:12px;margin:0;padding:0 4px;font-size:14px;color:var(--secondary)}
+.pay-after b{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pay-after.short,.pay-after.short b{color:#c22f27}
+.pay-note{text-align:center;margin:0}
+@media(prefers-color-scheme:dark){.pay-after.short,.pay-after.short b{color:#ff8a80}}
+.sheet .pay-row select{text-overflow:ellipsis;padding-right:2px}
+@media(max-width:360px){.sheet .pay-row select{font-size:16px;letter-spacing:-.02em}.pay-row{padding:0 10px;gap:8px}}
