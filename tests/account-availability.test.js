@@ -29,15 +29,16 @@ money(a.primary.reservedDue,307,'Rate Banca');
 money(a.primary.free,533,'Denaro non impegnato Banca');
 money(a.liquid,1140,'Liquidità complessiva');
 money(a.totalBudget,300,'Budget residuo non vincolato');
-money(a.spendingAvailable,833,'Margine complessivo');
+money(a.goalReserved,600,'Obiettivo ancora nei portafogli');
+money(a.spendingAvailable,233,'Margine complessivo');
 money(a.accounts.find(x=>x.id===20).free,300,'Saldo carta non vincolato');
-money(a.totalFree,833,'Totale non impegnato');
+money(a.totalFree,233,'Totale non impegnato');
 assert.equal(a.accounts.length,2,'Conti archiviati fuori dai calcoli');
 const calculated=Engine.calculate(snapshot,now);
-money(calculated.spendable,833,'Importo disponibile per spese quotidiane');
+money(calculated.spendable,233,'Importo disponibile per spese quotidiane');
 money(calculated.availability.primary.free,533,'Margine bancario distinto');
-assert.equal(calculated.unbankedSavingsReserve,0,
- 'Progresso obiettivi non deve essere sottratto due volte');
+assert.equal(calculated.unbankedSavingsReserve,600,
+ 'Gli obiettivi ancora nei portafogli vanno tolti dal disponibile');
 
 const fundedAnother={...snapshot,accounts:[
  {...accounts[0],balance:200},
@@ -45,7 +46,7 @@ const fundedAnother={...snapshot,accounts:[
 ]};
 const short=Engine.accountAvailability(fundedAnother,now);
 money(short.primary.shortfall,107,'Scoperto addebiti sul conto corretto');
-money(short.spendingAvailable,193,'Margine complessivo dopo copertura di tutti gli addebiti');
+money(short.spendingAvailable,0,'Margine complessivo dopo copertura di tutti gli addebiti');
 
 const assigned=Engine.accountAvailability({...snapshot,settings:[
  ...settings,{key:'spendingAccountId',value:10}
@@ -53,7 +54,7 @@ const assigned=Engine.accountAvailability({...snapshot,settings:[
 money(assigned.primary.reservedDue,307);
 money(assigned.primary.budgetReserved,0,'Nessun vincolo per conto');
 money(assigned.primary.free,533);
-money(assigned.spendingAvailable,833,'La vecchia scelta non vincola la liquidità');
+money(assigned.spendingAvailable,233,'La vecchia scelta non vincola la liquidità');
 
 // A user changing PostePay from "Carta prepagata" to "Conto corrente"
 // must NOT silently move all living budgets onto the ISP salary account.
@@ -83,7 +84,7 @@ money(renamedKind.primary.budgetReserved,0,'No daily budgets incorrectly assigne
 money(renamedKind.primary.free,355.63,'Actual free ISP cash');
 money(renamedKind.totalBudget,410.59,'Budget residuo complessivo');
 money(renamedKind.accounts.find(x=>x.id===2).shortfall,0,'Nessun deficit fittizio sulla carta');
-money(renamedKind.spendingAvailable,742.22,'Margine complessivo');
+money(renamedKind.spendingAvailable,142.22,'Margine complessivo');
 
 const prepaidLoan={
  id:18,name:'Rata già saldata',monthly:67,
@@ -111,7 +112,7 @@ assert.equal(Engine.salaryDate([...settings,{key:'nextSalaryDate',value:'2026-11
 
 console.log('Conti, scadenze, budget e saldo realmente libero: OK');
 const cash=Engine.accountAvailability({...snapshot,accounts:[...accounts,{id:40,name:'Contanti',kind:'Contanti',balance:150},{id:50,name:'Risparmio',protected:true,balance:500}]},now);
-money(cash.liquid,1290);money(cash.margin,983);money(cash.spendingAvailable,983);assert.equal(cash.accounts.find(x=>x.id===40).budgetReserved,0);
+money(cash.liquid,1290);money(cash.margin,383);money(cash.spendingAvailable,383);assert.equal(cash.accounts.find(x=>x.id===40).budgetReserved,0);
 
 // Synthetic scenario: manual wallets and supplier installments use pooled liquidity.
 const unified={accounts:[{id:1,name:'Wallet',kind:'Contanti',balance:20},{id:2,name:'Bank',balance:500}],settings:[{key:'primaryAccountId',value:2},{key:'salaryDay',value:10},{key:'salaryNet',value:800},{key:'salaryForecastByMonth',value:{'2026-12':1100}}],commitments:[{id:1,name:'Manual payment',amount:60,accountId:1,active:true,dueDate:'2026-11-20'},{id:2,name:'Debit',amount:70,accountId:2,active:true,dueDate:'2026-11-22'}],weddingProjects:[{id:'wedding-main',forecast:{incomes:{'2026-12':1000,'2027-01':900}},suppliers:[{id:'a',name:'Supplier',status:'agreed',installments:[{id:'1',label:'Advance',plannedMy:100,paidByMe:20,dueMonth:'2026-11'},{id:'2',historical:true,plannedMy:100,paidByMe:0,dueMonth:'2026-11'}]}]}]};

@@ -15,24 +15,14 @@ async function snapshot(){
  const names=FinanceDB.S,values=await Promise.all(names.map(n=>FinanceDB.getAll(n)));
  return Object.fromEntries(names.map((n,i)=>[n,values[i]]));
 }
-function salaryWindow(settings,now=new Date()){
- const day=Math.max(1,Math.min(28,Number(setting(settings,'salaryDay',setting(settings,'salaryLatestDay',10)))||10));
- // Audit includes the previous salary cycle, but only unpaid obligations reserve money.
- const previous=new Date(now.getFullYear(),now.getMonth()-1,day,12);
- const next=new Date(now.getFullYear(),now.getMonth()+1,day,12);
- return{start:FinanceEngine.iso(previous),end:FinanceEngine.iso(next),day};
-}
 function calc(s,amount,sourceId,spendingId,at=new Date()){
  const accounts=s.accounts.filter(x=>!x.archived);
  const source=accounts.find(x=>String(x.id)===String(sourceId));
  const spending=accounts.find(x=>String(x.id)===String(spendingId));
  if(!source)throw Error('Seleziona il conto su cui ricevi lo stipendio.');
- const {start,end}=salaryWindow(s.settings,at);
- // Review the whole requested window (previous 10th to next 10th).
- // Active unpaid overdue items remain due; inactive/paid records never reserve cash.
- const due=[...FinanceEngine.scheduledCommitments(s.commitments,at,3,s.liabilities),...FinanceEngine.weddingObligations(s.weddingProjects)]
-   .filter(x=>x.dueDate>=start&&x.dueDate<end&&x.active!==false&&!x.archived
-     &&!x.paidDate&&!x.fundedByGoal);
+ // Same horizon and obligations as the Home screen, so the two never disagree.
+ const view=FinanceEngine.accountAvailability(s,at);
+ const start=view.today,end=view.salary,due=view.obligations;
  const byAccount=new Map(), seen=new Set();
  for(const item of due){
   const key=item.wedding?['wedding',item.projectId,item.supplierId,item.installmentId].join('|'):[item.liabilityId||item.liabilityKey||item.sourceCommitmentId||item.id||item.name,item.dueDate,item.amount].join('|');
@@ -52,8 +42,9 @@ function calc(s,amount,sourceId,spendingId,at=new Date()){
  // Only new funding gaps require allocating this paycheck.
  const available=round(Math.max(0,amount));
  const pooled=round(accounts.filter(a=>!a.protected).reduce((sum,a)=>sum+Number(a.balance||0),0));
- const unfundedBills=round(Math.max(0,datedTotal-pooled));
- const existingSpending=Math.max(0,pooled-datedTotal);
+ const kept=view.goalReserved;
+ const unfundedBills=round(Math.max(0,datedTotal+kept-pooled));
+ const existingSpending=Math.max(0,pooled-datedTotal-kept);
  const unfundedBudget=round(Math.max(0,budget-existingSpending));
  const bills=round(Math.min(available,unfundedBills));
  const life=round(Math.min(Math.max(0,available-bills),unfundedBudget));
@@ -103,7 +94,7 @@ function renderInstructions(plan){
  const missingLoans=plan.audit.filter(l=>!l.covered&&!l.status.startsWith('Prossima scadenza dopo'));
  const transfer='<li><span>Budget quotidiano da coprire (tutti i portafogli)</span><strong>'+money(plan.life)+'</strong></li>';
  host.innerHTML='<div class="salary-guide-status" role="status">Ripartizione indicativa dello stipendio di '+money(plan.available)+'.</div>'+
-  '<p class="salary-guide-note">Periodo verificato: '+esc(duePretty(plan.start))+' → '+esc(duePretty(plan.end))+' (escluso il giorno finale). Sono conteggiate solo le uscite non segnate come pagate.</p>'+
+  '<p class="salary-guide-note">Scadenze non pagate fino al '+esc(duePretty(plan.end))+' compreso.</p>'+
   '<ul class="salary-guide-steps">'+
   '<li><span>Da integrare per le scadenze non ancora coperte</span><strong>'+money(plan.bills)+'</strong></li>'+
   transfer+allocations+

@@ -10,7 +10,7 @@ const home=html.split('<section id="view-today"')[1]?.split('<section id="view-m
 
 for(const id of ['spendCard','spendValue','upcomingList','upcomingCycle',
   'homeDueFoot','salaryGuide','salaryGuideForm','salaryGuideSummaryMeta',
-  'accountsStrip','homeManageAccounts','homeSpendingValue','homeSpendingNote']){
+  'accountsStrip','homeManageAccounts','homeSpendingValue','homeSpendingNote','homeMath','homeBudgets']){
   assert.ok(home.includes('id="'+id+'"'),'Missing Home component: '+id);
 }
 assert.match(home,/<details id="salaryGuide"[^>]*>/,
@@ -39,7 +39,7 @@ assert.ok(css.includes('.home-salary>summary'),'Salary action requires accessibl
 
 console.log('Finanze focused Home UI tests: OK');
 
-assert.ok(app.includes('availability.liquid'));assert.ok(app.includes('availability.margin'));assert.ok(home.includes('home-quick-actions'));assert.ok(!home.includes('id="salaryGuideSpend"'));
+assert.ok(app.includes('availability.liquid'));assert.ok(app.includes('availability.margin'));assert.ok(html.includes('id="fab"'));assert.ok(!home.includes('id="salaryGuideSpend"'));
 
 assert.ok(home.includes('id="homeActivities"'));assert.ok(home.includes('id="homeWeddingShortcut"'));assert.ok(app.includes('data-wedding-pay'));assert.ok(app.includes('data-pay-commitment'));
 

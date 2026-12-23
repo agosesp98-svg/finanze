@@ -44,7 +44,7 @@ const server=http.createServer((req,res)=>{
   const cash=()=>page.evaluate(async()=>Number((await FinanceDB.get('accounts',2)).balance));
   const ledger=()=>page.evaluate(async()=>await FinanceDB.getAll('movements'));
   // Actual home actions, prefilled payment, and linked reversal.
-  await page.locator('#homeActivityList [data-pay-commitment="1"]').click();
+  await page.locator('#upcomingList [data-pay-commitment="1"]').click();
   await page.locator('#payForm button[type=submit]').click();
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',1)).balance)===980);
   await page.waitForSelector('#sheet[aria-hidden=true]',{state:'attached'});
@@ -56,7 +56,8 @@ const server=http.createServer((req,res)=>{
   assert.equal((await ledger()).length,0);
   // Phrase, confirmation, immediate undo.
   await page.locator('.tabbar [data-view=today]').click();
-  await page.locator('.home-quick-actions [data-quick-mode=expense]').click();
+  await page.locator('#fab').click();
+  await page.locator('#movementForm .more-fields summary').click();
   await page.locator('#quickPhrase').fill('20 euro di benzina in contanti');
   await page.locator('#quickPhraseFill').click();
   assert.equal(await page.locator('#mvAmount').inputValue(),'20');
@@ -66,13 +67,8 @@ const server=http.createServer((req,res)=>{
   await page.locator('.toast-undo').click();
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',2)).balance)===100);
   assert.equal((await ledger()).length,0);
-  // No change to financial reserve when snoozing.
   // Database commits precede asynchronous UI refresh; wait for its settled value.
   await page.waitForFunction(()=>document.querySelector('#spendValue').textContent===new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(1060));
-  const before=await page.locator('#spendValue').textContent();
-  await page.locator('#homeActivityList [data-snooze-activity^="commitment:1:"]').click();
-  await page.waitForFunction(()=>!document.querySelector('#homeActivityList [data-pay-commitment="1"]'));
-  assert.equal(await page.locator('#spendValue').textContent(),before);
   // Wedding remains reachable and has correct selected main navigation.
   await page.locator('.tabbar [data-view=goals]').click();
   await page.locator('#goalWeddingShortcut').click();
@@ -101,6 +97,6 @@ const server=http.createServer((req,res)=>{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow '+name);
   }
   assert.deepEqual(errors,[],'uncaught browser errors');
-  console.log('Mobile Chromium smoke: navigation, payment/undo, phrase entry, snooze, incremental import and keyboard OK');
+  console.log('Mobile Chromium smoke: navigation, payment/undo, phrase entry, incremental import and keyboard OK');
  }finally{await browser.close();server.close()}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1});

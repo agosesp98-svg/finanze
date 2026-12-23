@@ -32,7 +32,7 @@ const FinanceGoalPriority=(()=>{
         const date=new Date(start.getFullYear(),start.getMonth()+index,1,12);
         const key=monthKey(iso(date));
         const b=engine.monthBreakdown(adjusted,key,date);
-        let available=round(b.capacity);
+        let available=Math.max(0,round(b.capacity));
         const allocations=[];
         for(const g of goals){
           // Unmet higher-priority goals keep absorbing surplus after their deadline.

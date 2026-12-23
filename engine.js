@@ -86,7 +86,8 @@ const FinanceEngine=(()=>{
     const forecasts=[];
     for(const latest of recurringCommitments(commitments)){
       if(!latest.dueDate)continue;
-      let next=nextDateByCadence(latest.dueDate,latest.cadence);
+      const anchor=monthAnchor(latest.dueDate,latest.anchorDay);
+      let next=nextDateByCadence(latest.dueDate,latest.cadence,anchor);
       for(let steps=0;next&&next<horizon&&steps<400;steps++){
         const key=identity(latest)+'|'+next;
         if(latest.recurrenceEnd&&next>latest.recurrenceEnd)break;
@@ -99,7 +100,7 @@ const FinanceEngine=(()=>{
           });
           seen.add(key);
         }
-        const following=nextDateByCadence(next,latest.cadence);
+        const following=nextDateByCadence(next,latest.cadence,anchor);
         if(!following||following<=next)break;
         next=following;
       }
@@ -109,6 +110,7 @@ const FinanceEngine=(()=>{
       if(l.completed||l.archived)continue;
       let due=l.nextDueDate||l.firstDueDate;
       const end=l.recurrenceEnd||l.finalDueDate||'';
+      const anchor=due?monthAnchor(due,l.firstDueDate?parse(l.firstDueDate).getDate():l.anchorDay):null;
       for(let step=0;Number(l.monthly||0)>0&&!l.monthlyPhaseComplete&&due&&due<horizon&&step<240;step++){
         if(end&&due>end)break;
         const amount=liabilityAmountForMonth(l,monthKey(due)),key='loan:'+String(l.id)+'|'+due;
@@ -127,7 +129,7 @@ const FinanceEngine=(()=>{
             accountId:l.accountId,liabilityId:l.id,liabilityKey:l.scheduleKey||'',sourceLiabilityId:l.id});
           seen.add(key);
         }
-        const next=nextDateByCadence(due,'Mensile');
+        const next=nextDateByCadence(due,'Mensile',anchor);
         if(!next||next<=due)break;
         due=next;
       }
@@ -291,7 +293,7 @@ const FinanceEngine=(()=>{
   function monthBreakdown(snapshot,key,now=new Date()){
     const {budgets=[],liabilities=[],commitments=[],settings=[],goals=[]}=snapshot;
     const date=parse(key+'-01')||now;
-    const {start,end,day}=salaryCycleBounds(key,settings);
+    const {start,end}=salaryCycleBounds(key,settings);
     const currentKey=monthKey(cycleStart(settings,now));
     const budgetItems=budgets.filter(b=>!b.archived&&budgetTarget(b)>0)
       .map(b=>({kind:'budget',id:b.id,name:b.name,
@@ -299,7 +301,7 @@ const FinanceEngine=(()=>{
     const budgetTotal=budgetItems.reduce((s,x)=>s+x.amount,0);
     const scheduled=[...scheduledCommitments(commitments,parse(start),3,liabilities),...(snapshot.excludeWeddingObligations?[]:weddingObligations(snapshot.weddingProjects||[]))];
     const pending=scheduled.filter(x=>!x.archived&&x.active!==false&&!x.paidDate
-      &&x.dueDate>=start&&x.dueDate<end);
+      &&x.dueDate>start&&x.dueDate<=end);
     const toItem=x=>({id:x.id??x.sourceCommitmentId??x.liabilityId,name:x.name,
       amount:Number(x.amount||0),date:x.dueDate,accountId:x.accountId,
       projected:!!x.projected,estimated:!!x.estimated,
@@ -314,19 +316,19 @@ const FinanceEngine=(()=>{
     const rateTotal=rateItems.filter(x=>!x.fundedByGoal).reduce((s,x)=>s+x.amount,0);
     const recurringTotal=recurringItems.reduce((s,x)=>s+x.amount,0);
     const oneOffTotal=oneOffItems.reduce((s,x)=>s+x.amount,0);
-    // The current cycle carries unpaid bills from the previous 10-to-10 cycle.
-    // Future cycles do not repeatedly reserve the same arrears.
+    // A bill due on payday is paid with the money already there, so it closes the
+    // cycle that ends that day. The current cycle also carries every unpaid bill;
+    // future cycles do not repeatedly reserve the same arrears.
     const currentCycle=cycleStart(settings,now);
-    const previous=iso(new Date(Number(start.slice(0,4)),Number(start.slice(5,7))-2,day,12));
     const overdueItems=key===monthKey(currentCycle)
       ?scheduled.filter(x=>!x.projected&&!x.archived&&x.active!==false&&!x.paidDate
-        &&x.dueDate>=previous&&x.dueDate<start).map(toItem)
+        &&x.dueDate<=start).map(toItem)
       :[];
     const overdueTotal=overdueItems.filter(x=>!x.fundedByGoal).reduce((s,x)=>s+x.amount,0);
     const fixedTotal=rateTotal+recurringTotal+oneOffTotal+overdueTotal;
     const salaryNet=projectedIncome(snapshot,key);
     const plannedOutflow=budgetTotal+fixedTotal;
-    const capacity=Math.max(0,salaryNet-plannedOutflow);
+    const capacity=Math.round((salaryNet-plannedOutflow)*100)/100;
     const goal=primaryGoal(goals,date),goalNeed=goal?goalStats(goal,date).monthly:null;
     const excludedGoalTotal=rateItems.filter(x=>x.fundedByGoal).reduce((s,x)=>s+x.amount,0);
     return{month:key,date,cycleStart:start,cycleEnd:end,salaryNet,
@@ -420,6 +422,22 @@ const FinanceEngine=(()=>{
     })));
   }
 
+  // Money earmarked for a goal that is still sitting in spendable wallets.
+  // Transfers to a protected account are already excluded from the liquidity.
+  function goalMoved(g,snapshot={}){
+    if(g.movedAmount!=null)return Number(g.movedAmount)||0;
+    const safe=new Set((snapshot.accounts||[]).filter(a=>a.protected).map(a=>Number(a.id)));
+    return (snapshot.movements||[]).filter(m=>m.type==='transfer'&&safe.has(Number(m.toAccountId))
+      &&(Number(m.goalId)===Number(g.id)||m.title===`Accantonamento ${g.name}`))
+      .reduce((s,m)=>s+Number(m.amount||0),0);
+  }
+  function goalReserve(snapshot={}){
+    const items=(snapshot.goals||[]).filter(g=>!g.archived&&!g.spentAt&&g.location!=='separate')
+      .map(g=>({id:g.id,name:g.name,amount:Math.round(Math.max(0,Number(g.current||0)-goalMoved(g,snapshot))*100)/100}))
+      .filter(x=>x.amount>0);
+    return{items,total:Math.round(items.reduce((s,x)=>s+x.amount,0)*100)/100};
+  }
+
   function accountAvailability(snapshot={},now=new Date()){
     const {accounts=[],budgets=[],commitments=[],liabilities=[],settings=[]}=snapshot;
     const moneyRound=n=>Math.round((Number(n)||0)*100)/100;
@@ -463,14 +481,17 @@ const FinanceEngine=(()=>{
     const sum=key=>moneyRound(rows.reduce((s,x)=>s+Number(x[key]||0),0));
     const liquid=moneyRound(rows.filter(a=>!a.protected).reduce((s,a)=>s+a.balance,0));
     const totalReserved=moneyRound(tagged.reduce((s,c)=>s+Number(c.amount||0),0));
-    const margin=moneyRound(liquid-totalReserved);
+    const goals=goalReserve(snapshot);
+    const margin=moneyRound(liquid-totalReserved-goals.total);
+    const daysLeft=Math.max(1,daysBetween(today,salary));
     const spendable=Math.max(0,margin);
     return{today,salary,cycleStart:cycleStart(settings,now),
       primaryAccountId:primary?.id??null,spendingAccountId:spending?.id??null,
       primary:rows.find(x=>x.isPrimary)||null,
       spending:rows.find(x=>x.isSpending)||null,accounts:rows,
       obligations:tagged,obligationsCount:tagged.length,
-      totalBalance:sum('balance'),totalReserved,manualWeddingReserved:moneyRound(manualWedding.reduce((s,c)=>s+c.amount,0)),
+      totalBalance:sum('balance'),totalReserved,goalReserved:goals.total,goalItems:goals.items,
+      daysLeft,perDay:Math.floor(spendable/daysLeft*100)/100,manualWeddingReserved:moneyRound(manualWedding.reduce((s,c)=>s+c.amount,0)),
       totalBudget:budgetTotal,totalFree:spendable,liquid,margin,
       totalShortfall:sum('shortfall'),budgetsAssigned:false,
       accountAssignmentInferred:tagged.some(c=>c.assumed),
@@ -512,9 +533,7 @@ const FinanceEngine=(()=>{
     return{today,salary,total,protectedTotal,ordinary,activeDue,due,overallShortfall,
       accountCoverage,fundingShortfall,primaryShortfall,primaryReserveShortfall:primaryShortfall,
       blockingShortfall,primary:primaryAccount||null,primaryDue,budgetRemaining,afterDue,
-      // A goal's recorded progress is not proof of money held in any specific account.
-      // Never subtract unlinked savings again from cash or from the bank's free margin.
-      unbankedSavingsReserve:0,spendable,days,daily:spendable/days,
+      unbankedSavingsReserve:available.goalReserved,spendable,days,daily:spendable/days,
       salaryNet,monthlyBudget,fixed,rateTotal,recurringTotal,
       fixedItems:fixedData.items,goalCapacity,goal,goalNeed,
       goalGap:goalNeed?Math.max(0,goalNeed-goalCapacity):0,
@@ -529,12 +548,20 @@ const FinanceEngine=(()=>{
     });
   }
 
-  function nextDateByCadence(date,cadence){
+  // The intended day of month survives short months (31 -> 28 Feb -> 31 Mar).
+  // It applies only while the date is clamped at month end: a user-moved date wins.
+  function monthAnchor(date,anchorDay){
+    const d=parse(date);if(!d)return null;
+    const day=d.getDate(),last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),a=Number(anchorDay)||0;
+    return day===last&&a>day?Math.min(31,a):day;
+  }
+
+  function nextDateByCadence(date,cadence,anchorDay){
     if(!date)return null;const d=parse(date),c=norm(cadence);if(!d)return null;
     const days=recurrenceDays(c);
     if(days)d.setDate(d.getDate()+days);
     else if(c.includes('mensil')||c.includes('ogni mese')){
-      const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);
+      const day=monthAnchor(date,anchorDay);d.setDate(1);d.setMonth(d.getMonth()+1);
       const max=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,max));
     }else return null;
     return iso(d);
@@ -585,10 +612,10 @@ const FinanceEngine=(()=>{
       }
     }
     const groups=new Map();for(const c of commitments){if(c.archived||c.liabilityId||c.liabilityKey)continue;const cadence=norm(c.cadence);if(!(c.recurring===true||isRecurringCadence(cadence)))continue;const key=norm(c.name);if(!key)continue;const old=groups.get(key);if(!old||String(c.dueDate||'')>String(old.dueDate||''))groups.set(key,c)}
-    const today=iso(now);for(const latest of groups.values()){if(latest.active!==false||latest.recurrenceStopped)continue;let next=nextDateByCadence(latest.dueDate,latest.cadence);if(!next)continue;while(next<today)next=nextDateByCadence(next,latest.cadence);if(latest.recurrenceEnd&&next>latest.recurrenceEnd)continue;if(commitments.some(c=>c.active!==false&&norm(c.name)===norm(latest.name)&&c.dueDate===next))continue;const copy={...latest};delete copy.id;delete copy.paidDate;delete copy.paidAmount;copy.dueDate=next;copy.active=true;copy.generated=true;copy.recurring=true;copy.estimated=!!(latest.variableAmount||latest.estimated);await db.add('commitments',copy);changed=true}
+    const today=iso(now);for(const latest of groups.values()){if(latest.active!==false||latest.recurrenceStopped)continue;const anchor=monthAnchor(latest.dueDate,latest.anchorDay);let next=nextDateByCadence(latest.dueDate,latest.cadence,anchor);if(!next)continue;while(next<today)next=nextDateByCadence(next,latest.cadence,anchor);if(latest.recurrenceEnd&&next>latest.recurrenceEnd)continue;if(commitments.some(c=>c.active!==false&&norm(c.name)===norm(latest.name)&&c.dueDate===next))continue;const copy={...latest};delete copy.id;delete copy.paidDate;delete copy.paidAmount;copy.dueDate=next;copy.anchorDay=anchor;copy.active=true;copy.generated=true;copy.recurring=true;copy.estimated=!!(latest.variableAmount||latest.estimated);await db.add('commitments',copy);changed=true}
     return{changed};
   }
 
-  return{norm,iso,parse,isCashAccount,weddingObligations,parseQuickEntry,activityReminders,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
+  return{norm,iso,parse,monthAnchor,goalMoved,goalReserve,isCashAccount,weddingObligations,parseQuickEntry,activityReminders,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceEngine;

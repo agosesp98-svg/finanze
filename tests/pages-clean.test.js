@@ -37,10 +37,12 @@ for(const id of ['planSummary','projectionList','loanManagement','liabilityList'
     'planStrategy','incomeList','historyList']){
   assert.ok(plan.includes('id="'+id+'"'),'Missing plan feature '+id);
 }
-assert.ok(plan.indexOf('id="projectionList"')<plan.indexOf('id="liabilityList"'),
-  'Upcoming salary cycles should be first');
-assert.ok(plan.indexOf('id="liabilityList"')<plan.indexOf('id="budgetList"'),
-  'Loans should be accessible above budget editing');
+for(const panel of ['due','budget','loans','months']){
+  assert.ok(plan.includes('data-plan-tab="'+panel+'"'),'Missing plan tab '+panel);
+  assert.ok(plan.includes('data-panel="'+panel+'"'),'Missing plan panel '+panel);
+}
+assert.ok(plan.indexOf('id="scheduledList"')<plan.indexOf('id="projectionList"'),
+  'Bills to pay come first');
 assert.match(plan,/<details class="plan-secondary-details"/,'History should be collapsed');
 
 const goals=html.split('id="view-goals"')[1].split('</main>')[0];
@@ -57,6 +59,6 @@ assert.ok(html.includes('wedding.css?v='+v),'Wedding styles must ship in the app
 assert.ok(sw.includes('wedding.js?v=${V}'),'Offline cache must include wedding app');
 console.log('Finanze four-tab redesign and AI removal tests: OK');
 
-assert.ok(!nav.some(x=>x.includes('data-view="wedding"')));assert.ok(html.includes('id="goalWeddingShortcut"'));assert.ok(js.includes('data-open-salary-forecast'));assert.ok(html.includes('class="plan-fold"'));assert.ok(html.includes('aria-labelledby="sheetTitle"'));
+assert.ok(!nav.some(x=>x.includes('data-view="wedding"')));assert.ok(html.includes('id="goalWeddingShortcut"'));assert.ok(js.includes('data-open-salary-forecast'));assert.ok(html.includes('plan-tabs'));assert.ok(html.includes('aria-labelledby="sheetTitle"'));
 
 assert.ok(!html.includes('id="quickAdd"'));assert.ok(!html.includes('class="plan-quick-links"'));assert.ok(js.includes('plan-income-card'));assert.ok(js.includes('r.plannedOutflow'));

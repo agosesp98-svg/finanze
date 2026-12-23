@@ -263,7 +263,8 @@ const FinanceDB=(()=>{
                     (l.finalDueDate&&item.dueDate>=l.finalDueDate))){
                     l.completed=true;l.monthly=0;l.nextDueDate='';
                   }else{
-                    const next=FinanceEngine.nextDateByCadence(item.dueDate,'Mensile');
+                    const next=FinanceEngine.nextDateByCadence(item.dueDate,'Mensile',
+                      l.firstDueDate?FinanceEngine.parse(l.firstDueDate).getDate():item.anchorDay);
                     if(next)l.nextDueDate=next;
                   }
                 }
@@ -278,11 +279,12 @@ const FinanceDB=(()=>{
                   createSuccessor({name:l.name||(finalNext?'Pagamento finale':'Rata'),amount:expected,dueDate:next,cadence:finalNext?'Una tantum':'Mensile',estimated:false,active:true,recurring:!finalNext,generated:true,accountId:l.accountId||null,liabilityId:l.id,liabilityKey:l.scheduleKey||'',note:finalNext?'Pagamento finale collegato al finanziamento':'Scadenza collegata al piano rate'});
                 }
               }else if(item.recurring===true){
-                const next=FinanceEngine.nextDateByCadence(item.dueDate,item.cadence);
+                const anchor=FinanceEngine.monthAnchor(item.dueDate,item.anchorDay);
+                const next=FinanceEngine.nextDateByCadence(item.dueDate,item.cadence,anchor);
                 if(next&&(!item.recurrenceEnd||next<=item.recurrenceEnd)&&!others.some(c=>!c.archived&&c.active!==false&&!c.paidDate&&
                   c.dueDate===next&&String(c.name)===String(item.name))){
                   const copy={...item};delete copy.id;delete copy.paidDate;
-                  delete copy.paidAmount;copy.active=true;copy.generated=true;copy.dueDate=next;
+                  delete copy.paidAmount;copy.active=true;copy.generated=true;copy.dueDate=next;copy.anchorDay=anchor;
                   delete copy.generatedFromCommitmentId;
                   createSuccessor(copy);
                 }
@@ -639,6 +641,61 @@ const FinanceDB=(()=>{
     });
   }
 
+  // Goal deposit: balances, movement and goal progress succeed or fail together.
+  async function contributeGoal(input){
+    const sum=Math.round(Number(input?.amount)*100)/100,gid=Number(input?.goalId),fromId=Number(input?.accountId),
+      toId=input?.toAccountId?Number(input.toAccountId):null;
+    if(!Number.isFinite(sum)||sum<=0||!Number.isInteger(gid)||!Number.isInteger(fromId)||fromId===toId||
+      !/^\d{4}-\d{2}-\d{2}$/.test(String(input.date)))throw Error('Controlla importo e conti.');
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['accounts','goals','movements'],'readwrite'),accounts=tx.objectStore('accounts'),
+        goals=tx.objectStore('goals'),movements=tx.objectStore('movements');
+      let fault=null,done=false;const fail=msg=>{fault=Error(msg);tx.abort()};
+      tx.oncomplete=()=>resolve({completed:done});
+      tx.onabort=()=>reject(fault||tx.error||Error('Accantonamento annullato senza modifiche.'));
+      goals.get(gid).onsuccess=e=>{
+        const goal=e.target.result;if(!goal)return fail('Obiettivo non trovato.');
+        accounts.get(fromId).onsuccess=e=>{
+          const from=e.target.result;
+          if(!from||from.archived||Number(from.balance||0)+0.000001<sum)return fail('Saldo insufficiente sul conto di partenza.');
+          const finish=to=>{
+            const current=Math.round((Number(goal.current||0)+sum)*100)/100;
+            done=Number(goal.target||0)>0&&current>=Number(goal.target);
+            const moved=Math.round((Number(input.movedBefore||0)+(to?sum:0))*100)/100;
+            goals.put({...goal,current,movedAmount:moved,completed:done});
+            if(!to)return;
+            accounts.put({...from,balance:Math.round((Number(from.balance||0)-sum)*100)/100});
+            accounts.put({...to,balance:Math.round((Number(to.balance||0)+sum)*100)/100});
+            movements.add({type:'transfer',date:input.date,title:'Accantonamento '+goal.name,amount:sum,
+              accountId:from.id,toAccountId:to.id,category:'Accantonamento',goalId:goal.id});
+          };
+          if(toId==null)return finish(null);
+          accounts.get(toId).onsuccess=e=>{
+            const to=e.target.result;if(!to||to.archived)return fail('Conto di destinazione non disponibile.');
+            finish(to);
+          };
+        };
+      };
+    });
+  }
+  // Editing a wallet and its balance correction are one operation.
+  async function saveAccount(account,date){
+    const next=Math.round(Number(account?.balance)*100)/100;
+    if(!Number.isInteger(Number(account?.id))||!Number.isFinite(next))throw Error('Controlla il saldo.');
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['accounts','movements'],'readwrite'),accounts=tx.objectStore('accounts');
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error('Modifica annullata.'));
+      accounts.get(Number(account.id)).onsuccess=e=>{
+        const previous=Number(e.target.result?.balance||0),diff=Math.round((next-previous)*100)/100;
+        accounts.put({...account,balance:next});
+        if(diff)tx.objectStore('movements').add({type:'adjustment',date,title:'Rettifica '+account.name,amount:diff,
+          accountId:account.id,category:'Rettifica',note:'Saldo precedente '+previous.toFixed(2)+' €'});
+      };
+    });
+  }
+
   // Monetary corrections are deliberately limited to entries created by the
   // new atomic quick-entry flow. Imported history may contain reconciliations.
   function editableMovement(m,projects=[],all=[]){
@@ -880,6 +937,6 @@ const FinanceDB=(()=>{
     });
   }
 
-  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement,prepareIncremental,applyIncremental,prepareLinkedUndo,undoLinkedPayment};
+  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,contributeGoal,saveAccount,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement,prepareIncremental,applyIncremental,prepareLinkedUndo,undoLinkedPayment};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceDB;

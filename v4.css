@@ -1,0 +1,74 @@
+/* v4 — una cifra, il conto che la spiega, poi cosa fare. Caricato per ultimo. */
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[data-panel][hidden],#homeSpendingLedger[hidden]{display:none!important}
+main{padding-bottom:calc(170px + env(safe-area-inset-bottom))!important}
+
+/* Oggi: scheda e conto sono un unico blocco */
+#view-today .spend-card{margin-bottom:0;border-radius:28px 28px 0 0;box-shadow:none!important}
+#view-today .spend-card.danger{background:#5a1f24!important}
+#view-today #spendValue{display:block;font-size:clamp(46px,14vw,62px);line-height:1.05;letter-spacing:-.02em}
+#view-today .spend-meta{display:flex;gap:6px;justify-content:flex-start;font-size:15px}
+#view-today #spendDaily{font-weight:700;color:var(--mint)}
+.home-math{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 28px 28px;padding:8px 20px 12px}
+.math-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:15px}
+.math-row span{color:var(--secondary)}
+.math-row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.math-row.total{border-top:2px solid currentColor;margin-top:4px;font-weight:700;font-size:17px}
+.math-row.total span{color:inherit}
+.math-row.total.negative{color:var(--red,#c0262d)}
+#view-today .home-payday{text-align:center;margin:10px 0 22px}
+
+/* righe da pagare */
+.home-due-row{gap:10px}
+.home-due-row.late .row-copy span{color:var(--red,#c0262d);font-weight:600}
+.pill-button{display:inline-grid;place-items:center;flex:none;min-height:32px;padding:0 14px;border:0;border-radius:99px;background:var(--blue-soft);color:var(--blue);font-weight:700;font-size:13px}
+button.pill-button{min-height:44px}
+
+/* budget in Oggi */
+main .home-spending-ledger{display:block!important;background:none!important;border:0!important;box-shadow:none!important;padding:0;margin:24px 0}
+.home-spending-ledger .section-title{display:flex;justify-content:space-between;align-items:baseline}
+#homeBudgets{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 16px}
+.home-budget{display:block;width:100%;min-height:58px;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;text-align:left;font:inherit}
+.home-budget:last-child{border-bottom:0}
+.home-budget>span{display:flex;justify-content:space-between;gap:10px}
+.home-budget i{display:block;height:5px;margin-top:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.home-budget em{display:block;height:100%;border-radius:9px;background:var(--blue)}
+.home-budget.over strong{color:var(--red,#c0262d)}
+.home-budget.over em{background:var(--red,#c0262d)}
+#view-today #homeSpendingNote{margin:8px 4px 0;font-size:13px}
+
+/* tasto aggiungi */
+.fab{position:fixed;z-index:30;right:max(18px,calc((100vw - 620px)/2));bottom:calc(92px + env(safe-area-inset-bottom));width:60px;height:60px;border:0;border-radius:50%;background:var(--blue);color:#fff;font-size:34px;line-height:1;box-shadow:0 12px 24px -8px rgba(10,40,80,.55);transition:transform .15s}
+.fab:active{transform:scale(.92)}
+:root[data-theme="dark"] .fab{color:#06121f}
+.sheet.open~* .fab,body:has(.sheet.open) .fab,body:has(dialog[open]) .fab,body:has(#view-wedding.active) .fab,body:has(input:focus) .fab{display:none}
+
+/* Piano */
+.plan-tabs{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0 4px}
+.plan-tabs button{min-height:44px}
+
+/* obiettivi raggiunti */
+.reached-row{display:flex;align-items:center;gap:10px;padding:8px 14px}
+.reached-row>button:first-child{flex:1;min-height:44px;border:0;background:none;color:inherit;text-align:left;font:inherit;display:flex;flex-direction:column}
+.reached-row span{font-size:13px;color:var(--secondary)}
+.clean-goal-where{font-size:13px;margin:4px 0 0;font-weight:600}
+
+/* inserimento */
+.amount-field input{font-size:40px!important;font-weight:700;min-height:72px;text-align:center}
+.choice-chips{display:flex;flex-wrap:wrap;gap:8px}
+.choice-chips button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit}
+.choice-chips button.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+:root[data-theme="dark"] .choice-chips button.active{color:#06121f}
+.more-fields>summary{min-height:44px;display:flex;align-items:center;color:var(--blue);font-weight:600}
+.more-fields>.field,.more-fields>.quick-phrase{margin-top:12px}
+#view-today .home-spending-ledger>#homeBudgets{flex:none;width:auto}
+#view-today .home-spending-ledger strong{font-size:16px;letter-spacing:0}
+#view-today .home-spending-ledger #homeSpendingValue{font-size:20px}
+#view-today .home-spending-ledger p{text-align:left;max-width:none;font-size:13px}
+
+/* il "+" sta accanto alla barra, così non copre mai i tasti della pagina */
+.tabbar{left:12px!important;right:84px!important;width:auto!important;margin:0!important;transform:none!important;max-width:none!important}
+.fab{right:12px;width:62px;height:62px;bottom:calc(10px + env(safe-area-inset-bottom))}
+body:has(#view-wedding.active) .tabbar{right:12px!important}
+@media(min-width:700px){.tabbar{left:calc(50vw - 310px)!important;right:calc(50vw - 238px)!important}.fab{right:calc(50vw - 310px)}}
+#view-today .spend-card.danger #spendDaily{color:#ffd3d3}

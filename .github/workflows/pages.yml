@@ -30,7 +30,6 @@ jobs:
           node --check spendable-guard.js
           node --check app.js
           node --check appearance.js
-          node --check insights.js
           node --check projection-details.js
           node --check recurrence-controls.js
           node --check plan-patch.js
@@ -40,9 +39,11 @@ jobs:
           node --check salary-guide.js
           node --check app-updater.js
           node --check wedding.js
+          node --check motion.js
       - name: Run financial regression tests
         run: |
           node tests/engine.test.js
+          node tests/logic.test.js
           node tests/account-availability.test.js
           node tests/backup-import.test.js
           node tests/installment-payment.test.js

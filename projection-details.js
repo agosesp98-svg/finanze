@@ -140,7 +140,7 @@
   async function enhance(){
     try{
       const host=$('#projectionList');if(!host)return;
-      const s=await snapshot(),projection=FinanceEngine.projection(s,6),list=$$('.projection-row',host);
+      const s=await snapshot(),projection=FinanceEngine.projection(s,7).slice(1),list=$$('.projection-row',host);
       list.forEach((row,i)=>{const p=projection[i];if(!p)return;row.dataset.projectionMonth=p.month;row.setAttribute('role','button');row.setAttribute('tabindex','0');row.setAttribute('aria-label',`Apri dettaglio di ${monthLabel(p.month)}`)});
     }catch(err){console.error('Projection details',err)}
   }
