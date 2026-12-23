@@ -1,5 +1,5 @@
-const CACHE='finanze-stable-v46-v6';
-const V='20261223v6';
+const CACHE='finanze-stable-v46-v7';
+const V='20261223v7';
 const CORE=['./','./index.html',`./manifest.webmanifest?v=${V}`,`./app.css?v=${V}`,`./db.js?v=${V}`,`./engine.js?v=${V}`,`./spendable-guard.js?v=${V}`,`./app.js?v=${V}`,`./appearance.js?v=${V}`,`./projection-details.js?v=${V}`,`./recurrence-controls.js?v=${V}`,`./goal-priority.js?v=${V}`,`./plan-patch.js?v=${V}`,`./plan-update-ui.js?v=${V}`,`./plan-update.css?v=${V}`,`./salary-guide.js?v=${V}`,`./salary-guide.css?v=${V}`,`./ui-polish.css?v=${V}`,`./home-clean.css?v=${V}`,`./pages-clean.css?v=${V}`,`./availability-ui.css?v=${V}`,`./a11y.css?v=${V}`,`./ui3.css?v=${V}`,`./v4.css?v=${V}`,`./v5.css?v=${V}`,`./flow.js?v=${V}`,`./fx.js?v=${V}`,`./motion.js?v=${V}`,`./app-updater.js?v=${V}`,`./wedding.js?v=${V}`,`./wedding.css?v=${V}`,'./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
 
 // Best-effort caching: a single temporarily unavailable asset must not lock
