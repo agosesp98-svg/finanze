@@ -3,29 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f4f8">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#050507">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#141416">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141416">
   <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Finanze">
   <meta name="format-detection" content="telephone=no">
   <title>Finanze</title>
-  <meta name="finanze-version" content="20261223v4">
-  <link rel="manifest" href="./manifest.webmanifest?v=20261223v4">
+  <meta name="finanze-version" content="20261223v5">
+  <link rel="manifest" href="./manifest.webmanifest?v=20261223v5">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./app.css?v=20261223v4">
-  <link rel="stylesheet" href="./plan-update.css?v=20261223v4">
-  <link rel="stylesheet" href="./salary-guide.css?v=20261223v4">
-  <link rel="stylesheet" href="./ui-polish.css?v=20261223v4">
-  <link rel="stylesheet" href="./home-clean.css?v=20261223v4">
-  <link rel="stylesheet" href="./pages-clean.css?v=20261223v4">
-  <link rel="stylesheet" href="./wedding.css?v=20261223v4">
-  <link rel="stylesheet" href="./availability-ui.css?v=20261223v4">
-  <link rel="stylesheet" href="./a11y.css?v=20261223v4">
-  <link rel="stylesheet" href="./ui3.css?v=20261223v4">
-  <link rel="stylesheet" href="./v4.css?v=20261223v4">
+  <link rel="stylesheet" href="./app.css?v=20261223v5">
+  <link rel="stylesheet" href="./plan-update.css?v=20261223v5">
+  <link rel="stylesheet" href="./salary-guide.css?v=20261223v5">
+  <link rel="stylesheet" href="./ui-polish.css?v=20261223v5">
+  <link rel="stylesheet" href="./home-clean.css?v=20261223v5">
+  <link rel="stylesheet" href="./pages-clean.css?v=20261223v5">
+  <link rel="stylesheet" href="./wedding.css?v=20261223v5">
+  <link rel="stylesheet" href="./availability-ui.css?v=20261223v5">
+  <link rel="stylesheet" href="./a11y.css?v=20261223v5">
+  <link rel="stylesheet" href="./ui3.css?v=20261223v5">
+  <link rel="stylesheet" href="./v4.css?v=20261223v5">
+  <link rel="stylesheet" href="./v5.css?v=20261223v5">
 </head>
 <body>
   <div id="boot" class="boot" aria-live="polite"><div class="boot-mark">€</div></div>
@@ -41,20 +42,37 @@
     <main>
       <section id="view-today" class="view active" aria-labelledby="homeTitle">
         <h1 id="homeTitle" class="visually-hidden">Oggi</h1>
-        <div id="todayStatus" class="status-banner" role="alert"></div>
-
-        <button id="spendCard" class="spend-card" type="button" aria-label="Vedi nel dettaglio quanto ti resta">
-          <div><small id="spendLabel">Ti restano</small><strong id="spendValue">€ 0,00</strong></div>
-          <div class="spend-meta"><span id="spendDaily"></span><span id="spendDays"></span></div>
-        </button>
-        <div id="homeMath" class="home-math"></div>
-        <p id="homePayday" class="home-payday"></p>
-        <section id="homeActivities" class="home-activities" aria-labelledby="homeActivityTitle" hidden>
+        <div class="hero">
+          <button id="spendCard" class="spend-card" type="button" aria-label="Vedi nel dettaglio quanto ti resta">
+            <small id="spendLabel">Ti restano</small><strong id="spendValue">€ 0,00</strong>
+            <span class="spend-meta"><span id="spendDaily"></span><span id="spendDays"></span></span>
+          </button>
+          <div class="hero-actions">
+            <button id="fab" class="hero-button primary" type="button"><span aria-hidden="true">↑</span> Spesa</button>
+            <button class="hero-button" type="button" data-wallet-action="income">Entrata</button>
+          </div>
+          <button class="hero-stack" type="button" data-view="wallets" aria-label="Apri i portafogli"><i></i><i></i><i></i></button>
+          <button class="spent-pill" type="button" data-view="movements"><span><small>Speso in questo ciclo</small><strong id="heroSpent">€ 0,00</strong></span><span id="heroBubbles" class="bubbles" aria-hidden="true"></span></button>
+        </div>
+        <div class="panel home-panel">
+          <i class="panel-grip" aria-hidden="true"></i>
+          <div id="todayStatus" class="status-banner" role="alert"></div>
+          <section id="homeActivities" class="home-activities" aria-labelledby="homeActivityTitle" hidden>
           <div class="section-title home-section-title"><div><h2 id="homeActivityTitle">Richiede attenzione</h2><p id="homeActivityCount"></p></div></div>
           <div id="homeActivityList" aria-live="polite"></div>
           <button type="button" id="homeActivityMore" class="section-show-more" hidden>Mostra tutte</button>
         </section>
-        <section class="home-due" aria-labelledby="homeDueTitle">
+          <div class="segmented home-tabs" role="group" aria-label="Cosa vedere">
+            <button type="button" class="active" data-home-tab="moves" aria-pressed="true">Movimenti</button>
+            <button type="button" data-home-tab="due" aria-pressed="false">Da pagare<em id="dueBadge" hidden></em></button>
+            <button type="button" data-home-tab="math" aria-pressed="false">Il conto</button>
+          </div>
+          <div data-home-panel="moves">
+            <div id="homeMovements" class="list-card"></div>
+            <button type="button" class="section-show-more" data-view="movements">Tutti i movimenti e ricerca</button>
+          </div>
+          <div data-home-panel="due" hidden>
+          <section class="home-due" aria-labelledby="homeDueTitle">
           <div class="section-title home-section-title">
             <div><h2 id="homeDueTitle">Da pagare</h2><p id="upcomingCycle">Entro il giorno del prossimo stipendio</p></div>
             <button type="button" data-view="plan" aria-label="Apri tutte le uscite programmate">Vedi tutte</button>
@@ -62,20 +80,16 @@
           <div id="upcomingList" class="list-card home-due-list" aria-live="polite"></div>
           <button type="button" class="section-show-more" id="homeDueFoot" hidden></button>
         </section>
-
-        <section class="home-spending-ledger" id="homeSpendingLedger" aria-labelledby="homeBudgetTitle">
+          </div>
+          <div data-home-panel="math" hidden>
+          <div id="homeMath" class="home-math"></div>
+          <p id="homePayday" class="home-payday"></p>
+          <section class="home-spending-ledger" id="homeSpendingLedger" aria-labelledby="homeBudgetTitle">
           <div class="section-title home-section-title"><div><h2 id="homeBudgetTitle">Budget, ancora da spendere</h2></div><strong id="homeSpendingValue">€ 0,00</strong></div>
           <div id="homeBudgets"></div>
           <p id="homeSpendingNote"></p>
         </section>
-        <section class="home-accounts" aria-labelledby="homeAccountsTitle">
-          <div class="section-title home-section-title">
-            <h2 id="homeAccountsTitle">Portafogli</h2>
-            <button type="button" id="homeManageAccounts" aria-label="Gestisci i conti">Gestisci</button>
-          </div>
-          <div id="accountsStrip" class="account-scroll" aria-label="Saldi dei conti"></div>
-        </section>
-        <details id="salaryGuide" class="salary-guide home-salary" aria-label="Organizza lo stipendio">
+          <details id="salaryGuide" class="salary-guide home-salary" aria-label="Organizza lo stipendio">
           <summary class="home-salary-trigger">
             <span class="home-salary-symbol" aria-hidden="true">€</span>
             <span class="home-salary-label"><strong>Organizza lo stipendio</strong><small id="salaryGuideSummaryMeta">Registra l’accredito e prepara il piano</small></span>
@@ -95,14 +109,15 @@
             <div id="salaryGuideResults" hidden></div>
           </div>
         </details>
-
-        <button id="homeWeddingShortcut" class="attention-action" data-view="wedding" type="button" hidden><span><b>Matrimonio</b><small id="homeWeddingMeta"></small></span><span aria-hidden="true">›</span></button>
+          <button id="homeWeddingShortcut" class="attention-action" data-view="wedding" type="button" hidden><span><b>Matrimonio</b><small id="homeWeddingMeta"></small></span><span aria-hidden="true">›</span></button>
+          </div>
+        </div>
       </section>
 
       <section id="view-movements" class="view" aria-labelledby="movementsTitle">
         <div class="page-head clear-page-head">
-          <div><h1 id="movementsTitle">Movimenti</h1><p>Entrate e uscite, senza complicazioni.</p></div>
-        </div>
+          <div><h1 id="movementsTitle">Movimenti</h1><p>Entrate e uscite, senza complicazioni.</p></div></div>
+        <div class="panel">
         <div class="movement-overview" aria-label="Riepilogo ciclo stipendio">
           <div class="movement-overview-item"><small>Uscite del ciclo</small><strong id="movementCycleExpenses">—</strong></div>
           <div class="movement-overview-item"><small>Entrate del ciclo</small><strong id="movementCycleIncomes">—</strong></div>
@@ -122,10 +137,12 @@
         <div id="movementResultsCount" class="movement-results-count" aria-live="polite"></div>
         <div id="movementList" class="list-card movement-list"></div>
         <button id="movementLoadMore" class="movement-load-more" type="button" hidden>Mostra altri movimenti</button>
+      </div>
       </section>
 
       <section id="view-plan" class="view" aria-labelledby="planTitle">
         <div class="page-head clear-page-head"><div><h1 id="planTitle">Piano</h1><p>Scadenze, rate e budget del tuo ciclo.</p></div></div>
+        <div class="panel">
         <section class="plan-overview" aria-label="Prossimo stipendio">
           <div id="planSummary" class="plan-summary"></div>
         </section>
@@ -166,11 +183,12 @@
           <div class="section-title clean-section-title"><h2 id="budgetSectionTitle">Budget del ciclo</h2><button type="button" data-new-budget>Nuovo</button></div>
           <div id="budgetList" class="list-card"></div>
         </section>
+      </div>
       </section>
 
       <section id="view-wedding" class="view" aria-labelledby="weddingTitle">
         <button type="button" class="text-button" data-view="goals">‹ Tutti gli obiettivi</button><div class="page-head clear-page-head wedding-page-head"><div><h1 id="weddingTitle">Matrimonio</h1><p>Fornitori, scadenze e risparmi realmente disponibili.</p></div></div>
-        <div id="weddingRoot"><p class="wedding-muted">Caricamento del piano...</p></div>
+        <div id="weddingRoot" class="panel"><p class="wedding-muted">Caricamento del piano...</p></div>
       </section>
 
       <section id="view-goals" class="view" aria-labelledby="goalsTitle">
@@ -178,6 +196,7 @@
           <div><h1 id="goalsTitle">Obiettivi</h1><p>Metti da parte, un passo alla volta.</p></div>
           <button class="page-add-action" type="button" data-new-goal>+ Nuovo</button>
         </div>
+        <div class="panel">
         <button id="goalWeddingShortcut" class="attention-action" data-view="wedding" type="button"><span><b>Matrimonio</b><small id="goalWeddingMeta">Fornitori, pagamenti e previsioni</small></span><span aria-hidden="true">›</span></button>
         <section class="goals-overview" aria-label="Riepilogo risparmi">
           <div><small>Messi da parte</small><strong id="goalTotalSaved">—</strong></div>
@@ -187,16 +206,22 @@
         <div class="section-title clean-section-title goals-heading"><h2>I tuoi obiettivi</h2><span id="goalsCount"></span></div>
         <div id="goalsList" class="goals-list"></div>
         <div id="goalsReached"></div>
+      </div>
       </section>
-          </main>
+            <section id="view-wallets" class="view" aria-labelledby="walletsTitle">
+        <div class="page-head clear-page-head"><div><h1 id="walletsTitle">Portafogli</h1><p>Tocca una carta per correggere il saldo.</p></div><button type="button" class="page-add-action" data-new-account>+ Nuovo</button></div>
+        <div id="accountsStrip" class="wallet-cards" aria-label="Saldi dei conti"></div>
+        <button type="button" class="text-button wallet-manage" id="homeManageAccounts">Gestisci i conti</button>
+      </section>
+    </main>
 
-    <button id="fab" class="fab" type="button" aria-label="Aggiungi spesa o entrata"><span aria-hidden="true">+</span></button>
+    
 
     <nav class="tabbar" aria-label="Navigazione principale">
-      <button class="tab active" type="button" data-view="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 10 8-6 8 6v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9Z"/></svg><span>Oggi</span></button>
-      <button class="tab" type="button" data-view="movements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Movimenti</span></button>
-      <button class="tab" type="button" data-view="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Piano</span></button>
-      <button class="tab" type="button" data-view="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg><span>Obiettivi</span></button>
+      <button class="tab" type="button" data-view="plan" aria-label="Piano"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Piano</span></button>
+      <button class="tab active" type="button" data-view="today" aria-label="Oggi" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 10 8-6 8 6v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9Z"/></svg><span>Oggi</span></button>
+      <button class="tab" type="button" data-view="wallets" aria-label="Carte"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18"/></svg><span>Carte</span></button>
+      <button class="tab" type="button" data-view="goals" aria-label="Obiettivi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg><span>Obiettivi</span></button>
     </nav>
   </div>
 
@@ -212,20 +237,21 @@
   <input id="planFileInput" type="file" accept="application/json,.json" hidden aria-label="Seleziona il piano privato da importare">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./db.js?v=20261223v4"></script>
-  <script src="./engine.js?v=20261223v4"></script>
-  <script src="./spendable-guard.js?v=20261223v4"></script>
-  <script src="./app.js?v=20261223v4"></script>
-  <script src="./appearance.js?v=20261223v4"></script>
-  <script src="./projection-details.js?v=20261223v4"></script>
-  <script src="./recurrence-controls.js?v=20261223v4"></script>
-  <script src="./goal-priority.js?v=20261223v4"></script>
-  <script src="./plan-patch.js?v=20261223v4"></script>
-  <script src="./plan-update-ui.js?v=20261223v4"></script>
-  <script src="./salary-guide.js?v=20261223v4"></script>
-  <script src="./wedding.js?v=20261223v4"></script>
-  <script src="./motion.js?v=20261223v4"></script>
-  <script src="./app-updater.js?v=20261223v4"></script>
+  <script src="./db.js?v=20261223v5"></script>
+  <script src="./engine.js?v=20261223v5"></script>
+  <script src="./spendable-guard.js?v=20261223v5"></script>
+  <script src="./app.js?v=20261223v5"></script>
+  <script src="./appearance.js?v=20261223v5"></script>
+  <script src="./projection-details.js?v=20261223v5"></script>
+  <script src="./recurrence-controls.js?v=20261223v5"></script>
+  <script src="./goal-priority.js?v=20261223v5"></script>
+  <script src="./plan-patch.js?v=20261223v5"></script>
+  <script src="./plan-update-ui.js?v=20261223v5"></script>
+  <script src="./salary-guide.js?v=20261223v5"></script>
+  <script src="./wedding.js?v=20261223v5"></script>
+  <script src="./flow.js?v=20261223v5"></script>
+  <script src="./motion.js?v=20261223v5"></script>
+  <script src="./app-updater.js?v=20261223v5"></script>
   <script>
     if('serviceWorker' in navigator){
       let refreshing=false;

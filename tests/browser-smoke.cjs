@@ -44,11 +44,13 @@ const server=http.createServer((req,res)=>{
   const cash=()=>page.evaluate(async()=>Number((await FinanceDB.get('accounts',2)).balance));
   const ledger=()=>page.evaluate(async()=>await FinanceDB.getAll('movements'));
   // Actual home actions, prefilled payment, and linked reversal.
+  await page.locator('[data-home-tab=due]').click();
   await page.locator('#upcomingList [data-pay-commitment="1"]').click();
   await page.locator('#payForm button[type=submit]').click();
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',1)).balance)===980);
   await page.waitForSelector('#sheet[aria-hidden=true]',{state:'attached'});
-  await page.locator('.tabbar [data-view=movements]').click();
+  await page.locator('[data-home-tab=moves]').click();
+  await page.locator('#view-today .section-show-more[data-view=movements]').click();
   await page.locator('#movementList [data-movement]').first().click();
   await page.locator('#undoLinkedPayment').click();
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',1)).balance)===1000);
@@ -62,7 +64,8 @@ const server=http.createServer((req,res)=>{
   await page.locator('#quickPhraseFill').click();
   assert.equal(await page.locator('#mvAmount').inputValue(),'20');
   assert.equal(await page.locator('#mvAccount').inputValue(),'2');
-  await page.locator('#movementForm .primary-button').click();
+  assert.equal(await page.locator('.pad-value').textContent(),'€ 20');
+  await page.locator('#movementForm .primary-button').press('Enter');
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',2)).balance)===80);
   await page.locator('.toast-undo').click();
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',2)).balance)===100);
@@ -86,13 +89,12 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(async()=>((await FinanceDB.get('settings','salaryForecastByMonth'))?.value||{})['2090-01']===1100);
   await page.waitForSelector('#sheet[aria-hidden=true]',{state:'attached'});
   assert.equal(await balance(),1000);assert.equal(await cash(),100);assert.equal((await ledger()).length,0);
-  // Permanent navigation labels remain visible even in the compact scroll state.
-  await page.evaluate(()=>document.querySelector('.tabbar').classList.add('compact'));
-  assert.ok(await page.locator('.tabbar .tab span').evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).opacity==='1'&&n.getBoundingClientRect().height>0)));
-  await page.evaluate(()=>document.querySelector('.tabbar').classList.remove('compact'));
+  // Only the selected destination shows its name; every tab keeps an accessible one.
+  assert.ok(await page.locator('.tabbar .tab').evaluateAll(nodes=>nodes.every(n=>n.getAttribute('aria-label'))));
+  assert.ok(await page.locator('.tabbar .tab.active span').isVisible());
   // Compact screens: each principal view must fit viewport horizontally.
   await page.setViewportSize({width:320,height:680});
-  for(const name of ['today','movements','plan','goals']){
+  for(const name of ['today','wallets','plan','goals']){
     await page.locator('.tabbar [data-view='+name+']').click();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow '+name);
   }

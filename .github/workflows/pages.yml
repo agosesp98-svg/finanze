@@ -40,6 +40,7 @@ jobs:
           node --check app-updater.js
           node --check wedding.js
           node --check motion.js
+          node --check flow.js
       - name: Run financial regression tests
         run: |
           node tests/engine.test.js

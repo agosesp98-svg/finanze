@@ -35,3 +35,9 @@ assert.equal(g.goalReserved,400);
 assert.equal(g.margin,1600);
 assert.equal(g.perDay,Math.floor(1600/g.daysLeft*100)/100);
 console.log('Regole di calcolo: OK');
+
+{const {calc,press}=require('../flow.js');
+assert.equal(calc('143×2'),286);assert.equal(calc('10+5×3'),25);assert.equal(calc('10÷3'),3.33);assert.equal(calc('12+'),12);
+assert.equal(calc('5÷0'),null);assert.equal(calc(''),null);
+assert.equal([...'12.345'].reduce(press,''),'12.34');assert.equal(press('12+','×'),'12×');assert.equal(press('0','7'),'7');
+console.log('Tastierino: OK');}

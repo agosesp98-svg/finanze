@@ -63,7 +63,9 @@ const FinanceApp=(()=>{
     const short=availability.margin<0;
     $('#spendCard').classList.toggle('danger',short);
     $('#spendLabel').textContent=(short?'Ti mancano da qui al ':'Ti restano fino al ')+dateLong.format(parse(availability.salary));
-    $('#spendValue').textContent=money(short?-availability.margin:availability.spendingAvailable);
+    const big=money(short?-availability.margin:availability.spendingAvailable),cut=big.lastIndexOf(',');
+    $('#spendValue').innerHTML=esc(big.slice(0,cut))+'<span class="cents">'+esc(big.slice(cut))+'</span>';
+    renderHomeFeed(now);
     const days=availability.daysLeft;
     $('#spendDaily').textContent=short?'Rivedi le spese prima di pagare altro':money(availability.perDay)+' al giorno';
     $('#spendDays').textContent=short?'':days===1?'ultimo giorno':'per '+days+' giorni';
@@ -126,16 +128,42 @@ const FinanceApp=(()=>{
     renderActivities(now);
 
 
+    const badge=$('#dueBadge');badge.hidden=!dues.length;badge.textContent=dues.length;
     $('#accountsStrip').innerHTML=availability.accounts.length?
       availability.accounts.map(a=>{
         const extra=a.protected?'Risparmio protetto':a.manual?(a.reservedDue?'Spese manuali previste '+money(a.reservedDue):'Portafoglio · modifica saldo'):a.shortfall?'Da integrare '+money(a.shortfall):a.reservedDue?'Addebiti '+money(a.reservedDue):'Saldo disponibile';
-        return '<button class="account-card '+(a.protected?'protected':'')+
-          '" data-account="'+esc(a.id)+'" type="button" aria-label="'+
-          esc(a.name+', saldo '+money(a.balance)+', '+extra)+'">'+
-          '<span class="wallet-heading">'+svg(a.protected?'lock':a.kind==='Contanti'?'wallet':'card')+'<small>'+esc(a.name)+'</small></span><strong>'+money(a.balance)+'</strong>'+
-          '<small class="account-available-note">'+esc(extra)+'</small></button>';
+        return '<article class="wallet-card" style="--card-color:'+walletColor(a.id)+'">'+
+          '<button class="account-card'+(a.protected?' protected':'')+'" data-account="'+esc(a.id)+'" type="button" aria-label="'+esc(a.name+', saldo '+money(a.balance)+', '+extra)+'">'+
+          '<span class="wallet-heading"><b>'+esc(a.name)+'</b><small>'+esc(a.kind||'Conto')+'</small></span><strong>'+money(a.balance)+'</strong>'+
+          '<small class="account-available-note">'+esc(extra)+'</small></button>'+
+          '<div class="wallet-card-actions">'+[['expense','up','Spesa da '],['income','down','Entrata su '],['transfer','arrows','Trasferisci da ']].map(([m,ic,l])=>'<button type="button" data-wallet-action="'+m+'" data-wallet-id="'+esc(a.id)+'" aria-label="'+esc(l+a.name)+'">'+svg(ic)+'</button>').join('')+'</div></article>';
       }).join('')
       :'<div class="home-empty">Nessun conto aggiunto. Puoi crearne uno dalle Impostazioni.</div>';
+  }
+
+  const CARD_COLORS=['#ffdc3d','#43e6b0','#4bb4ff','#ff8ba0','#bda4ff','#ffa64d'];
+  function walletColor(id){const i=state.accounts.filter(a=>!a.archived).findIndex(a=>Number(a.id)===Number(id));return CARD_COLORS[Math.max(0,i)%CARD_COLORS.length]}
+  function avatar(m){
+    const name=String((m.type==='expense'&&!isUnclassified(m)&&m.category)||m.title||m.category||'?').trim();
+    return '<span class="avatar" style="--dot:'+walletColor(m.accountId)+'">'+(m.type==='transfer'?'⇄':esc(name.charAt(0).toUpperCase()||'?'))+'</span>';
+  }
+  function renderHomeFeed(now){
+    const start=FinanceEngine.cycleStart(state.settings,now);
+    const spent=state.movements.filter(m=>m.type==='expense'&&m.date>=start&&m.date<=today());
+    $('#heroSpent').textContent=money(spent.reduce((s,m)=>s+Number(m.amount||0),0));
+    const groups=[...new Set([...spent].reverse().map(m=>String((!isUnclassified(m)&&m.category)||m.title||'?').trim().charAt(0).toUpperCase()))];
+    $('#heroBubbles').innerHTML=groups.slice(0,3).map((c,i)=>'<i style="--bubble:'+CARD_COLORS[i]+'">'+esc(c)+'</i>').join('')+(groups.length>3?'<i>+'+(groups.length-3)+'</i>':'');
+    const recent=[...state.movements].sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.id)-Number(a.id)).slice(0,12);
+    $('#homeMovements').innerHTML=recent.map(m=>{
+      const plus=m.type==='income',minus=m.type==='expense';
+      return '<button class="list-row feed-row" type="button" data-movement="'+m.id+'">'+avatar(m)+
+        '<span class="row-copy"><b>'+esc(m.title||m.category||'Movimento')+'</b><span>'+esc(m.date?dueLabel(m.date):'')+'</span></span>'+
+        '<span class="row-value'+(plus?' positive':'')+'">'+(plus?'+':minus?'−':'')+money(Math.abs(Number(m.amount||0)))+'</span></button>';
+    }).join('')||'<div class="home-empty">Ancora nessun movimento. Tocca “Spesa” per il primo.</div>';
+  }
+  function showHomeTab(name){
+    $$('[data-home-tab]').forEach(b=>{const on=b.dataset.homeTab===name;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
+    $$('[data-home-panel]').forEach(p=>p.hidden=p.dataset.homePanel!==name);
   }
 
   let allActivities=false,allDuesOpen=false,planPanel='due';
@@ -385,12 +413,12 @@ const FinanceApp=(()=>{
 
   function openQuickAdd(mode='expense',selected=null){
     const primary=state.accounts.find(a=>!a.archived&&Number(a.id)===Number(selected||setting('primaryAccountId',0)))||state.accounts.find(a=>!a.archived&&!a.protected);
-    if(mode==='transfer'){openSheet('Trasferisci',`<div class="segmented"><button data-quick-mode="expense">Spesa</button><button data-quick-mode="income">Entrata</button><button class="active" data-quick-mode="transfer">Trasferisci</button></div><form id="transferForm" class="form"><div class="field"><label for="trAmount">Importo</label><input id="trAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required autofocus></div><div class="field"><label for="trFrom">Da</label><select id="trFrom">${accountOptions(primary?.id)}</select></div><div class="field"><label for="trTo">A</label><select id="trTo">${accountOptions(state.accounts.find(a=>!a.archived&&a.id!==primary?.id&&norm(a.kind)==='contanti')?.id||state.accounts.find(a=>!a.archived&&a.id!==primary?.id)?.id)}</select></div><div class="field"><label for="trDate">Data</label><input id="trDate" type="date" value="${today()}"></div><div id="trError" class="inline-error"></div><button class="primary-button">Salva trasferimento</button></form>`);$('#transferForm').onsubmit=saveTransfer;return}
+    if(mode==='transfer'){openSheet('Trasferisci',`<div class="segmented"><button data-quick-mode="expense">Spesa</button><button data-quick-mode="income">Entrata</button><button class="active" data-quick-mode="transfer">Trasferisci</button></div><form id="transferForm" class="form"><div class="field"><label for="trAmount">Importo</label><input id="trAmount" type="number" min="0.01" step="0.01" inputmode="none" required></div><div class="field"><label for="trFrom">Da</label><select id="trFrom">${accountOptions(primary?.id)}</select></div><div class="field"><label for="trTo">A</label><select id="trTo">${accountOptions(state.accounts.find(a=>!a.archived&&a.id!==primary?.id&&norm(a.kind)==='contanti')?.id||state.accounts.find(a=>!a.archived&&a.id!==primary?.id)?.id)}</select></div><div class="field"><label for="trDate">Data</label><input id="trDate" type="date" value="${today()}"></div><div id="trError" class="inline-error"></div><button class="primary-button">Salva trasferimento</button></form>`);$('#transferForm').onsubmit=saveTransfer;return}
     const isExpense=mode==='expense';
     const chips=isExpense?[['','Da classificare'],...state.budgets.filter(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0).map(b=>['budget:'+b.id,b.name]),...customCategories.map(c=>['custom:'+encodeURIComponent(c),c])]:[];
     openSheet(isExpense?'Nuova spesa':'Nuova entrata','<div class="segmented"><button class="'+(isExpense?'active':'')+'" data-quick-mode="expense">Spesa</button><button class="'+(isExpense?'':'active')+'" data-quick-mode="income">Entrata</button><button data-quick-mode="transfer">Trasferisci</button></div>'+
       '<form id="movementForm" class="form">'+
-      '<div class="field amount-field"><label for="mvAmount">Importo (€)</label><input id="mvAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required autofocus></div>'+
+      '<div class="field amount-field"><label for="mvAmount">Importo (€)</label><input id="mvAmount" type="number" min="0.01" step="0.01" inputmode="none" placeholder="0,00" required></div>'+
       (isExpense?'<div class="field"><label for="mvCategory">Categoria</label><div class="choice-chips" id="mvChips">'+chips.map(([v,l],i)=>'<button type="button" data-chip="'+esc(v)+'" class="'+(i?'':'active')+'" aria-pressed="'+!i+'">'+esc(l)+'</button>').join('')+'</div><select id="mvCategory" class="visually-hidden" tabindex="-1">'+categoryOptions()+'</select></div>':'')+
       '<div class="field"><label for="mvAccount">Portafoglio</label><select id="mvAccount">'+accountOptions(primary?.id)+'</select></div>'+
       (isExpense?'':'<label class="check-row"><input id="mvSalary" type="checkbox"> È lo stipendio</label>')+
@@ -411,6 +439,7 @@ const FinanceApp=(()=>{
       else if(isExpense&&p.category)$('#mvCategory').value='custom:'+encodeURIComponent(p.category);
       if(p.title)$('#mvTitle').value=p.title;
       if(isExpense)paint();
+      $('#movementForm').dispatchEvent(new Event('finanze:filled'));
       $('#quickPhraseFeedback').textContent=(p.notes.length?p.notes.join(' ')+' ':'')+'Controlla i campi e salva solo se sono corretti.';
     };
     $('#quickPhraseFill').onclick=fill;
@@ -438,7 +467,7 @@ const FinanceApp=(()=>{
       if(date>today())throw Error('Per una spesa futura, crea una scadenza nel Piano.');
       if(choice.budget&&FinanceEngine.cycleStart(state.settings,parse(date))!==cycle)throw Error('Per un movimento di un ciclo precedente usa una categoria senza budget attivo.');
       const id=await FinanceDB.recordMovement({type:mode,date,title,amount,accountId:account.id,budgetId:choice.budget?.id??null,category:choice.budget?.name||choice.custom||(mode==='expense'?'Da classificare':$('#mvSalary')?.checked?'Stipendio':''),budgetCycle:cycle});
-      closeSheet();await refresh();toast(mode==='expense'?'Spesa registrata':'Entrata registrata',id);
+      closeSheet();await refresh();document.dispatchEvent(new CustomEvent('finanze:saved',{detail:{amount:money(amount),text:mode==='expense'?'Spesa registrata da '+account.name:'Entrata registrata su '+account.name}}));toast(mode==='expense'?'Spesa registrata':'Entrata registrata',id);
       document.dispatchEvent(new Event('finanze:wedding-movements-changed'));
     }catch(err){$('#mvError').textContent=err.message||'Registrazione non riuscita.';btn.disabled=false}
   }
@@ -447,8 +476,8 @@ const FinanceApp=(()=>{
     btn.disabled=true;
     try{
       const date=$('#trDate').value||today();if(date>today())throw Error('Registra il trasferimento dopo averlo effettuato.');
-      const id=await FinanceDB.recordTransfer({amount:Number($('#trAmount').value),accountId:Number($('#trFrom').value),toAccountId:Number($('#trTo').value),date});
-      closeSheet();await refresh();toast('Trasferimento registrato',id);document.dispatchEvent(new Event('finanze:wedding-movements-changed'));
+      const moved=Number($('#trAmount').value),id=await FinanceDB.recordTransfer({amount:moved,accountId:Number($('#trFrom').value),toAccountId:Number($('#trTo').value),date});
+      closeSheet();await refresh();document.dispatchEvent(new CustomEvent('finanze:saved',{detail:{amount:money(moved),text:'Trasferimento registrato'}}));toast('Trasferimento registrato',id);document.dispatchEvent(new Event('finanze:wedding-movements-changed'));
     }catch(err){$('#trError').textContent=err.message||'Trasferimento non riuscito.';btn.disabled=false}
   }
   function openSalaryForecast(){
@@ -800,9 +829,11 @@ const FinanceApp=(()=>{
     if(e.target.closest('#homeDueFoot')){allDuesOpen=!allDuesOpen;renderToday();return}
     const tabbed=e.target.closest('[data-plan-tab]');if(tabbed){showPlan(tabbed.dataset.planTab);return}
     if(e.target.closest('#fab')){openQuickAdd();return}
+    const homeTab=e.target.closest('[data-home-tab]');if(homeTab){showHomeTab(homeTab.dataset.homeTab);return}
+    if(e.target.closest('[data-new-account]')){newAccount();return}
     if(e.target.closest('#homeActivityMore')){allActivities=!allActivities;renderToday();return}
     if(e.target.closest('[data-open-salary-forecast]')){openSalaryForecast();return}
-    if(e.target.closest('[data-open-salary]')){switchView('today');const guide=$('#salaryGuide');guide.open=true;guide.scrollIntoView({block:'start'});$('#salaryGuideAmount')?.focus();return}
+    if(e.target.closest('[data-open-salary]')){switchView('today');showHomeTab('math');const guide=$('#salaryGuide');guide.open=true;guide.scrollIntoView({block:'start'});$('#salaryGuideAmount')?.focus();return}
     if(e.target.closest('[data-incremental-import]')){$('#incrementalFileInput').click();return}
     if(e.target.closest('[data-open-expense]')){openQuickAdd('expense');return}
     if(e.target.closest('#movementLoadMore')){movementLimit+=30;renderMovements();return}

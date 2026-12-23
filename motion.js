@@ -17,7 +17,7 @@
   /* Righello del ciclo: da uno stipendio al prossimo, con oggi e le uscite ancora da pagare. */
   function ruler(data){
     const card=$('#spendCard');if(!card)return;
-    $('.cycle-ruler',card)?.remove();
+    $('.cycle-ruler',card)?.remove();return;
     const a=FinanceEngine.accountAvailability(data,new Date());
     const total=between(a.cycleStart,a.salary),gone=between(a.cycleStart,a.today),left=between(a.today,a.salary);
     if(!(total>0))return;
@@ -66,13 +66,13 @@
 
   /* Barra in basso: indicatore che scorre e pagina che entra dal lato giusto. */
   function navigation(){
-    const bar=$('.tabbar'),tabs=$$('.tab',bar),order=['today','movements','plan','goals','wedding'];
+    const bar=$('.tabbar'),tabs=$$('.tab',bar),order=['plan','today','movements','wallets','goals','wedding'];
     const pill=el('i','tab-indicator');pill.setAttribute('aria-hidden','true');bar.prepend(pill);
     let current='today';
     const sync=()=>{
       const view=$('.view.active');if(!view)return;
       const name=view.id.replace('view-',''),i=tabs.findIndex(t=>t.classList.contains('active'));
-      pill.style.setProperty('--tab',String(Math.max(0,i)));
+      pill.style.setProperty('--tab',String(Math.max(0,i)));pill.hidden=i<0;
       if(name===current)return;
       const forward=order.indexOf(name)>order.indexOf(current);current=name;
       $$('.view').forEach(v=>v.classList.remove('enter-next','enter-prev'));

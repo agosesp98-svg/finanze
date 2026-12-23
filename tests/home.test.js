@@ -10,7 +10,7 @@ const home=html.split('<section id="view-today"')[1]?.split('<section id="view-m
 
 for(const id of ['spendCard','spendValue','upcomingList','upcomingCycle',
   'homeDueFoot','salaryGuide','salaryGuideForm','salaryGuideSummaryMeta',
-  'accountsStrip','homeManageAccounts','homeSpendingValue','homeSpendingNote','homeMath','homeBudgets']){
+  'homeMovements','heroSpent','homeSpendingValue','homeSpendingNote','homeMath','homeBudgets']){
   assert.ok(home.includes('id="'+id+'"'),'Missing Home component: '+id);
 }
 assert.match(home,/<details id="salaryGuide"[^>]*>/,
@@ -44,3 +44,5 @@ assert.ok(app.includes('availability.liquid'));assert.ok(app.includes('availabil
 assert.ok(home.includes('id="homeActivities"'));assert.ok(home.includes('id="homeWeddingShortcut"'));assert.ok(app.includes('data-wedding-pay'));assert.ok(app.includes('data-pay-commitment'));
 
 assert.ok(home.includes('id="homeActivityList"'));assert.ok(app.includes('data-snooze-activity'));assert.ok(html.includes('id="incrementalFileInput"'));assert.ok(app.includes('FinanceDB.applyIncremental'));
+
+for(const id of ['accountsStrip','homeManageAccounts','view-wallets'])assert.ok(html.includes('id="'+id+'"'),'Missing wallet component: '+id);
