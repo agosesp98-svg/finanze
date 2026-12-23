@@ -84,7 +84,10 @@ const FinanceApp=(()=>{
     cycleLast.setDate(cycleLast.getDate()-1);
     $('#upcomingCycle').textContent='Fino al '+dueLabel(availability.salary)+' · Ciclo '+
       dueLabel(breakdown.cycleStart)+' – '+dueLabel(FinanceEngine.iso(cycleLast));
-    const dues=availability.obligations.slice()
+    const flagged=new Set(FinanceEngine.activityReminders(state,now).slice(0,allActivities?undefined:3).map(a=>a.key));
+    const isFlagged=x=>flagged.has((x.wedding?'wedding:'+x.supplierId+':'+x.installmentId:'commitment:'+x.id)+':'+x.dueDate);
+    const allDues=availability.obligations;
+    const dues=allDues.filter(x=>!isFlagged(x))
       .sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate)));
     const dueRows=dues.slice(0,4).map(x=>{
       const projected=!!x.projected;
@@ -108,11 +111,11 @@ const FinanceApp=(()=>{
         '<span class="chevron" aria-hidden="true">›</span></button>';
     });
     $('#upcomingList').innerHTML=dueRows.length?dueRows.join('')
-      :'<div class="home-empty">Nessuna scadenza da pagare entro il giorno del prossimo stipendio.</div>';
+      :'<div class="home-empty">'+(allDues.length?'Le scadenze rimaste sono in “Richiede attenzione”.':'Nessuna scadenza da pagare entro il giorno del prossimo stipendio.')+'</div>';
     const foot=$('#homeDueFoot');
-    foot.hidden=!dues.length;
-    foot.textContent=dues.length
-      ?dues.length+' '+(dues.length===1?'scadenza':'scadenze')+' · '+
+    foot.hidden=!allDues.length;
+    foot.textContent=allDues.length
+      ?allDues.length+' '+(allDues.length===1?'scadenza':'scadenze')+' · '+
         money(availability.totalReserved)+' da riservare'+
         (dues.length>4?' · Mostrate le prime 4':'')
       :'';
@@ -159,7 +162,7 @@ const FinanceApp=(()=>{
     if(!FinanceEngine.activityReminders(state,todayDate).some(a=>a.key===key))return;
     const previous=setting('activitySnoozes',{})||{},next=Object.fromEntries(Object.entries(previous).filter(([,v])=>typeof v==='string'&&v>today()));
     next[key]=FinanceEngine.iso(date);
-    await saveSetting('activitySnoozes',next);renderActivities();toast('Promemoria rinviato a domani. Scadenza invariata.');
+    await saveSetting('activitySnoozes',next);renderToday();toast('Promemoria rinviato a domani. Scadenza invariata.');
   }
 
   function isUnclassified(m){return m.type==='expense'&&!m.budgetId&&(!m.category||norm(m.category)==='da classificare')}
@@ -730,7 +733,7 @@ const FinanceApp=(()=>{
       return;
     }
     const snooze=e.target.closest('[data-snooze-activity]');if(snooze){snoozeActivity(snooze.dataset.snoozeActivity).catch(err=>toast(err.message||'Rinvio non riuscito'));return}
-    if(e.target.closest('#homeActivityMore')){allActivities=!allActivities;renderActivities();return}
+    if(e.target.closest('#homeActivityMore')){allActivities=!allActivities;renderToday();return}
     if(e.target.closest('[data-open-salary-forecast]')){openSalaryForecast();return}
     if(e.target.closest('[data-open-salary]')){switchView('today');const guide=$('#salaryGuide');guide.open=true;guide.scrollIntoView({block:'start'});$('#salaryGuideAmount')?.focus();return}
     if(e.target.closest('[data-incremental-import]')){$('#incrementalFileInput').click();return}

@@ -1,0 +1,70 @@
+/* Finanze — grafica e movimento. Caricato per ultimo. */
+:root{--hero:#0e2233;--mint:#6fe0b0;--amber:#ffb866;--card:#fff;--line:rgba(16,32,48,.09);--out:cubic-bezier(.22,1,.36,1)}
+:root[data-theme="light"]{--bg:#eef1f4;--bg-deep:#e6eaef}
+:root[data-theme="dark"]{--card:#14181d;--line:rgba(220,232,245,.09);--hero:#122b40}
+
+/* cifre: arrotondate e allineate */
+#spendValue,#homeSpendingValue,.account-card strong,.list-row strong,.home-due-amount,.row-value strong,.clean-goal-values strong,.goals-overview strong,.movement-overview strong,.plan-income-card strong,.budget-top strong,#mvAmount,#trAmount{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+
+/* schede piene: il vetro resta a barra e pannelli */
+main .list-card,main .account-card,main .goal-card,main .home-spending-ledger,main .movement-overview-item,main .goals-overview>div,main .plan-income-card,main .plan-fold,main .home-salary,main .attention-action,main .activity-card,main .home-quick-actions button{background:var(--card)!important;border:1px solid var(--line)!important;box-shadow:0 1px 2px rgba(12,28,44,.05)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+main .account-card:before,main .goal-card:before,main .plan-summary:before{display:none}
+main .account-card,main .activity-card,main .list-card{border-radius:18px}
+
+/* scheda principale */
+#view-today .spend-card{background:radial-gradient(120% 90% at 100% 0,#1d4a6b 0,transparent 60%),var(--hero)!important;color:#fff;border:0;border-radius:28px;box-shadow:0 18px 36px -18px rgba(9,30,48,.6)!important}
+#view-today .spend-card:before{display:none}
+#view-today .spend-meta{margin-top:14px}
+.cycle-ruler{display:block;margin-top:20px}
+.cycle-track{display:block;position:relative;height:6px;margin:18px 4px 10px;border-radius:9px;background:rgba(255,255,255,.16)}
+.cycle-fill{position:absolute;inset:0 auto 0 0;border-radius:9px;background:var(--mint);transform-origin:left;animation:grow .8s var(--out)}
+.cycle-due{position:absolute;bottom:6px;width:4px;margin-left:-2px;border-radius:3px;background:var(--amber)}
+.cycle-now{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(111,224,176,.35)}
+.cycle-legend{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:rgba(255,255,255,.72)}
+.cycle-legend b{font-size:13px;color:#fff}
+
+/* azioni rapide */
+#view-today .home-quick-actions button{min-height:68px;border-radius:20px}
+#view-today .home-quick-actions button>span{display:grid;place-items:center;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:var(--blue-soft);color:var(--blue)}
+
+/* barra in basso */
+.tabbar>.tab-indicator{position:absolute;z-index:0;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/4);border-radius:23px;background:var(--blue-soft);transform:translateX(calc(var(--tab,0)*100%));transition:transform .42s var(--out);pointer-events:none}
+.tabbar .tab,.tabbar .tab.active{background:transparent!important;box-shadow:none!important}
+
+/* ingresso pagina: solo dopo un tocco */
+.view.liquid-enter{animation:none}
+.view.enter-next{animation:from-right .34s var(--out)}
+.view.enter-prev{animation:from-left .34s var(--out)}
+.view.enter-next .progress i,.view.enter-prev .progress i,details[open] .progress i{transform-origin:left;animation:grow .7s var(--out)}
+details[open]>:not(summary){animation:reveal .28s var(--out)}
+@keyframes from-right{from{opacity:0;transform:translateX(22px)}}
+@keyframes from-left{from{opacity:0;transform:translateX(-22px)}}
+@keyframes reveal{from{opacity:0;transform:translateY(-6px)}}
+@keyframes grow{from{transform:scaleX(0)}}
+
+/* sezioni richiudibili con riepilogo */
+.plan-fold>summary{position:relative;min-height:52px;align-content:center}
+.fold-meta{float:right;font-size:12px;font-weight:600;color:var(--secondary)}
+.fold-meta.alert{color:var(--red)}
+.budget-row .progress,.clean-goal-card>.progress{height:8px;border-radius:9px;overflow:hidden}
+
+/* risposta al tocco */
+main button,.sheet button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+main .list-row,main .account-card,main .budget-row,main .attention-action,main .home-quick-actions button,main .plan-income-card{transition:transform .18s var(--out),background-color .18s}
+main .list-row:active,main .account-card:active,main .budget-row:active,main .attention-action:active,main .home-quick-actions button:active,main .plan-income-card:active{transform:scale(.975)}
+
+/* pannello: trascinabile, importo grande, salva sempre a portata */
+.sheet-grabber,.sheet-head{touch-action:none;cursor:grab}
+.sheet.dragging{transition:none!important}
+#mvAmount,#trAmount{font-size:34px!important;font-weight:700;min-height:68px;text-align:center}
+#movementForm>.primary-button{position:sticky;bottom:8px;z-index:3;box-shadow:0 8px 24px rgba(0,40,100,.28)}
+
+/* annulla: la linea mostra che c'è un tempo */
+#toast.show:has(.toast-undo){overflow:hidden}
+
+:root[data-motion="off"] .view,:root[data-motion="off"] .cycle-fill,:root[data-motion="off"] .progress i,:root[data-motion="off"] details>*{animation:none!important}
+:root[data-motion="off"] .tab-indicator{transition:none}
+@media(prefers-reduced-motion:reduce){.view,.cycle-fill,.progress i,details>*{animation:none!important}.tab-indicator{transition:none!important}main button{transition:none!important}}
+#toast.show:has(.toast-undo):after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--mint);transform-origin:left;animation:drain 10s linear forwards}
+@keyframes drain{to{transform:scaleX(0)}}
+:root[data-theme="light"]{--green:#1d7a35}

@@ -11,19 +11,20 @@
   <meta name="apple-mobile-web-app-title" content="Finanze">
   <meta name="format-detection" content="telephone=no">
   <title>Finanze</title>
-  <meta name="finanze-version" content="20261223ux2">
-  <link rel="manifest" href="./manifest.webmanifest?v=20261223ux2">
+  <meta name="finanze-version" content="20261223ux3">
+  <link rel="manifest" href="./manifest.webmanifest?v=20261223ux3">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./app.css?v=20261223ux2">
-  <link rel="stylesheet" href="./plan-update.css?v=20261223ux2">
-  <link rel="stylesheet" href="./salary-guide.css?v=20261223ux2">
-  <link rel="stylesheet" href="./ui-polish.css?v=20261223ux2">
-  <link rel="stylesheet" href="./home-clean.css?v=20261223ux2">
-  <link rel="stylesheet" href="./pages-clean.css?v=20261223ux2">
-  <link rel="stylesheet" href="./wedding.css?v=20261223ux2">
-  <link rel="stylesheet" href="./availability-ui.css?v=20261223ux2">
-  <link rel="stylesheet" href="./a11y.css?v=20261223ux2">
+  <link rel="stylesheet" href="./app.css?v=20261223ux3">
+  <link rel="stylesheet" href="./plan-update.css?v=20261223ux3">
+  <link rel="stylesheet" href="./salary-guide.css?v=20261223ux3">
+  <link rel="stylesheet" href="./ui-polish.css?v=20261223ux3">
+  <link rel="stylesheet" href="./home-clean.css?v=20261223ux3">
+  <link rel="stylesheet" href="./pages-clean.css?v=20261223ux3">
+  <link rel="stylesheet" href="./wedding.css?v=20261223ux3">
+  <link rel="stylesheet" href="./availability-ui.css?v=20261223ux3">
+  <link rel="stylesheet" href="./a11y.css?v=20261223ux3">
+  <link rel="stylesheet" href="./ui3.css?v=20261223ux3">
 </head>
 <body>
   <div id="boot" class="boot" aria-live="polite"><div class="boot-mark">€</div></div>
@@ -45,6 +46,7 @@
           <div><small id="spendLabel">Liquidità totale</small><strong id="spendValue">€ 0,00</strong></div>
           <div class="spend-meta"><span id="spendDaily">Addebiti: € 0,00</span><span id="spendDays">Margine: € 0,00</span></div>
         </button>
+        <div class="home-quick-actions" aria-label="Operazioni rapide"><button type="button" data-quick-mode="expense"><span aria-hidden="true">−</span>Spesa</button><button type="button" data-quick-mode="income"><span aria-hidden="true">+</span>Entrata</button><button type="button" data-quick-mode="transfer"><span aria-hidden="true">⇄</span>Trasferisci</button></div>
         <div class="home-spending-ledger" id="homeSpendingLedger" aria-label="Budget quotidiano residuo">
           <div>
             <small>Budget quotidiano residuo</small>
@@ -53,7 +55,6 @@
           <p id="homeSpendingNote">Dopo gli impegni</p>
         </div>
 
-        <div class="home-quick-actions" aria-label="Operazioni rapide"><button type="button" data-quick-mode="expense"><span aria-hidden="true">−</span>Spesa</button><button type="button" data-quick-mode="income"><span aria-hidden="true">+</span>Entrata</button><button type="button" data-quick-mode="transfer"><span aria-hidden="true">⇄</span>Trasferisci</button></div>
         <p id="homePayday" class="home-payday"></p>
         <section id="homeActivities" class="home-activities" aria-labelledby="homeActivityTitle" hidden>
           <div class="section-title home-section-title"><div><h2 id="homeActivityTitle">Richiede attenzione</h2><p id="homeActivityCount"></p></div></div>
@@ -203,20 +204,21 @@
   <input id="planFileInput" type="file" accept="application/json,.json" hidden aria-label="Seleziona il piano privato da importare">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./db.js?v=20261223ux2"></script>
-  <script src="./engine.js?v=20261223ux2"></script>
-  <script src="./spendable-guard.js?v=20261223ux2"></script>
-  <script src="./app.js?v=20261223ux2"></script>
-  <script src="./appearance.js?v=20261223ux2"></script>
-  <script src="./insights.js?v=20261223ux2"></script>
-  <script src="./projection-details.js?v=20261223ux2"></script>
-  <script src="./recurrence-controls.js?v=20261223ux2"></script>
-  <script src="./goal-priority.js?v=20261223ux2"></script>
-  <script src="./plan-patch.js?v=20261223ux2"></script>
-  <script src="./plan-update-ui.js?v=20261223ux2"></script>
-  <script src="./salary-guide.js?v=20261223ux2"></script>
-  <script src="./wedding.js?v=20261223ux2"></script>
-  <script src="./app-updater.js?v=20261223ux2"></script>
+  <script src="./db.js?v=20261223ux3"></script>
+  <script src="./engine.js?v=20261223ux3"></script>
+  <script src="./spendable-guard.js?v=20261223ux3"></script>
+  <script src="./app.js?v=20261223ux3"></script>
+  <script src="./appearance.js?v=20261223ux3"></script>
+  <script src="./insights.js?v=20261223ux3"></script>
+  <script src="./projection-details.js?v=20261223ux3"></script>
+  <script src="./recurrence-controls.js?v=20261223ux3"></script>
+  <script src="./goal-priority.js?v=20261223ux3"></script>
+  <script src="./plan-patch.js?v=20261223ux3"></script>
+  <script src="./plan-update-ui.js?v=20261223ux3"></script>
+  <script src="./salary-guide.js?v=20261223ux3"></script>
+  <script src="./wedding.js?v=20261223ux3"></script>
+  <script src="./motion.js?v=20261223ux3"></script>
+  <script src="./app-updater.js?v=20261223ux3"></script>
   <script>
     if('serviceWorker' in navigator){
       let refreshing=false;
