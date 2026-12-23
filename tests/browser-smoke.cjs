@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
   });
   await page.reload();await wait();
   await page.locator('#spendValue').waitFor();
-  assert.equal(await page.locator('#spendValue').textContent(),await page.evaluate(()=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(1060)));
+  assert.equal(await page.locator('#spendValue').textContent(),await page.evaluate(()=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(1060)));
   assert.equal(await page.locator('.tabbar .tab').count(),4);
   const balance=()=>page.evaluate(async()=>Number((await FinanceDB.get('accounts',1)).balance));
   const cash=()=>page.evaluate(async()=>Number((await FinanceDB.get('accounts',2)).balance));
@@ -68,7 +68,7 @@ const server=http.createServer((req,res)=>{
   assert.equal((await ledger()).length,0);
   // No change to financial reserve when snoozing.
   // Database commits precede asynchronous UI refresh; wait for its settled value.
-  await page.waitForFunction(()=>document.querySelector('#spendValue').textContent===new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(1060));
+  await page.waitForFunction(()=>document.querySelector('#spendValue').textContent===new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(1060));
   const before=await page.locator('#spendValue').textContent();
   await page.locator('#homeActivityList [data-snooze-activity^="commitment:1:"]').click();
   await page.waitForFunction(()=>!document.querySelector('#homeActivityList [data-pay-commitment="1"]'));

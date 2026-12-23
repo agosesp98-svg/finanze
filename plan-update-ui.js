@@ -1,7 +1,7 @@
 /* Local import workflow and transparent forecasts. No personal numbers in public code. */
 (()=>{
   const $=id=>document.getElementById(id);
-  const cash=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(Number(n||0));
+  const cash=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always'}).format(Number(n||0));
   const today=()=>FinanceEngine.iso(new Date());
   const node=(tag,cls,text)=>{
     const e=document.createElement(tag);

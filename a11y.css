@@ -1,0 +1,21 @@
+/* Leggibilità, tocco e contrasto. Caricato per ultimo: rimuovendo il link si torna allo stile precedente. */
+:root{--blue-fill:#0066d6}
+:root[data-theme="light"]{--blue:#0066d6}
+:root[data-theme="dark"]{--blue-fill:#0a6cd9}
+.primary-button,.page-add-action{background:var(--blue-fill)!important;color:#fff}
+
+/* iPhone ingrandisce la pagina quando un campo ha testo sotto i 16px */
+input:not([type="checkbox"]):not([type="radio"]),select,textarea{font-size:16px!important}
+
+/* testi secondari: minimo 12px */
+main small,.row-copy>span,.row-date,.budget-sub,.movement-month-label,.wedding-eyebrow,.wedding-tabbar button,.clean-goal-deadline,.clean-goal-card span,.home-due-foot{font-size:12px!important}
+
+/* aree di tocco da almeno 44px */
+.segmented button,.wedding-tabbar button,.section-title button,.page-add-action,.clean-goal-edit,.wedding-text-action,.text-button{min-height:44px;min-width:44px}
+#view-wedding summary{min-height:44px;align-content:center}
+
+/* il pannello chiuso non deve essere raggiungibile da tastiera e VoiceOver */
+.sheet:not(.open){visibility:hidden}
+.sheet{transition-property:transform,opacity,visibility}
+#view-today .home-section-title button{min-height:44px;min-width:56px}
+.projection span,#view-wedding .wedding-budget span{font-size:12px!important}

@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-const money=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(Math.round((Number(n)||0)*100)/100);
+const money=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always'}).format(Math.round((Number(n)||0)*100)/100);
 const round=n=>Math.round((Number(n)||0)*100)/100;
 const today=()=>FinanceEngine.iso(new Date());
 const duePretty=date=>/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))?new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',year:'numeric'}).format(new Date(date+'T12:00:00')):'Data da verificare';

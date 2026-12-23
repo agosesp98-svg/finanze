@@ -5,7 +5,7 @@ const FinanceWedding=(()=>{
   const STORE='weddingProjects', PROJECT_ID='wedding-main';
   const ROOT=()=>document.getElementById('weddingRoot');
   const $=(selector,root=document)=>root.querySelector(selector);
-  const money=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(Number(n||0));
+  const money=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always'}).format(Number(n||0));
   const fmtDate=d=>{if(!d)return 'Da definire';const parts=String(d).split('-');
     if(parts.length!==3)return d;
     return new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',year:'numeric'})

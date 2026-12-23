@@ -2,7 +2,7 @@
   const STORES=['accounts','budgets','commitments','expectedIncomes','goals','liabilities','movements','settings','weddingProjects'];
   const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-  const money=v=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(Number(v||0));
+  const money=v=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(Number(v||0));
   const monthLabel=key=>new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric'}).format(new Date(`${key}-01T12:00:00`));
   let enhanceTimer=null;
 

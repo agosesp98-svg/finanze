@@ -4,8 +4,8 @@
   const $$=(s,r=document)=>[...r.querySelectorAll(s)];
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
   const norm=FinanceEngine.norm;
-  const money=v=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(Number(v||0));
-  const money0=v=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(Number(v||0));
+  const money=v=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(Number(v||0));
+  const money0=v=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:0}).format(Number(v||0));
   const monthKey=v=>String(v||'').slice(0,7);
   let pendingSalary=null,enhanceTimer=null,roleSettingsBusy=false;
 
@@ -83,7 +83,7 @@
     if(roleSettingsBusy||$('#salaryAllocationSettings')||!$('#salarySettings'))return;roleSettingsBusy=true;
     try{
       const s=await snapshot(),r=roles(s),salarySection=$('#salarySettings')?.closest('.sheet-section');if(!salarySection)return;
-      salarySection.insertAdjacentHTML('afterend',`<div id="salaryAllocationSettings" class="sheet-section"><h3>Distribuzione stipendio</h3><form id="allocationSettingsForm" class="form"><div class="field"><label>Conto spese quotidiane</label><select id="setSpendingAccount">${accountOptions(s.accounts.filter(a=>!a.protected),r.spending?.id)}</select></div><div class="field"><label>Conto obiettivo</label><select id="setGoalAccount">${accountOptions(s.accounts,r.goal?.id,true)}</select></div><p class="helper">Il conto principale resta quello configurato sopra. Questi ruoli servono solo per dirti come distribuire lo stipendio.</p><button class="secondary-button">Salva distribuzione</button><p id="allocationSettingsStatus" class="helper"></p></form></div>`);
+      salarySection.insertAdjacentHTML('afterend',`<div id="salaryAllocationSettings" class="sheet-section"><h3>Distribuzione stipendio</h3><form id="allocationSettingsForm" class="form"><div class="field"><label for="setSpendingAccount">Conto spese quotidiane</label><select id="setSpendingAccount">${accountOptions(s.accounts.filter(a=>!a.protected),r.spending?.id)}</select></div><div class="field"><label for="setGoalAccount">Conto obiettivo</label><select id="setGoalAccount">${accountOptions(s.accounts,r.goal?.id,true)}</select></div><p class="helper">Il conto principale resta quello configurato sopra. Questi ruoli servono solo per dirti come distribuire lo stipendio.</p><button class="secondary-button">Salva distribuzione</button><p id="allocationSettingsStatus" class="helper"></p></form></div>`);
       $('#allocationSettingsForm').addEventListener('submit',async e=>{e.preventDefault();await FinanceDB.put('settings',{key:'spendingAccountId',value:Number($('#setSpendingAccount').value)||null});await FinanceDB.put('settings',{key:'goalAccountId',value:Number($('#setGoalAccount').value)||null});$('#allocationSettingsStatus').textContent='Distribuzione aggiornata.';scheduleEnhance()});
     }finally{roleSettingsBusy=false}
   }
