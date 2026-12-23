@@ -33,8 +33,10 @@
     if(form.dataset.pad)return;form.dataset.pad='1';
     const input=$('#mvAmount',form)||$('#trAmount',form),field=input.closest('.field'),button=$('.primary-button',form);
     let expr='',writing=false;
-    const screen=el('div','pad-screen'),value=el('output','pad-value'),result=el('p','pad-result');
-    value.setAttribute('aria-live','polite');screen.append(value,result);
+    const screen=el('div','pad-screen'),value=el('output','pad-value'),result=el('p','pad-result'),funds=el('p','pad-funds');
+    value.setAttribute('aria-live','polite');screen.append(value,funds,result);
+    const from=$('#mvAccount',form)||$('#trFrom',form),spending=!!$('#mvCategory',form)||!!$('#trFrom',form);
+    let chars=[],over=false;
     field.before(screen);field.classList.add('pad-source');input.tabIndex=-1;
     const pad=el('div','pad'),ops=el('div','pad-ops'),keys=el('div','pad-keys');
     const key=(host,label,k,name)=>{const b=el('button','',label);b.type='button';b.dataset.key=k;if(name)b.setAttribute('aria-label',name);host.append(b)};
@@ -50,9 +52,19 @@
 
     const paint=()=>{
       const total=calc(expr),maths=/[+−×÷]/.test(expr);
-      value.textContent='€ '+(expr?expr.replace(/\./g,',').replace(/([+−×÷])/g,' $1 '):'0');
+      const text='€ '+(expr?expr.replace(/\./g,',').replace(/([+−×÷])/g,' $1 '):'0');
+      let same=0;while(same<chars.length&&chars[same]===text[same])same++;
+      chars=[...text];
+      value.replaceChildren(...chars.map((c,i)=>{const n=el('span','',c);if(i>=same&&!still())n.className='in';return n}));
       value.classList.toggle('empty',!expr);value.classList.toggle('long',expr.length>9);
       result.textContent=maths&&total!=null?'= € '+total.toFixed(2).replace('.',','):'';
+      const balance=from?.selectedOptions[0]?.textContent.split('·').pop().trim()||'';
+      funds.textContent=balance?'Sul portafoglio '+balance:'';
+      const max=Number(balance.replace(/[^\d,-]/g,'').replace(',','.'));
+      const exceeds=spending&&total>max;
+      if(exceeds&&!over&&!still())screen.animate([0,-12,11,-8,6,-3,0].map(x=>({transform:'translateX('+x+'px)'})),{duration:420});
+      over=exceeds;screen.classList.toggle('over',exceeds);
+      if(exceeds)funds.textContent='Supera il saldo: '+balance;
       const ready=total>0;
       track.classList.toggle('ready',ready);
       hint.textContent=ready?'Scorri per '+(/trasfer/i.test(label)?'trasferire':'salvare'):'Scrivi un importo';
@@ -61,6 +73,7 @@
     pad.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(!b)return;expr=press(expr,b.dataset.key);commit()});
     input.addEventListener('input',()=>{if(!writing){expr=input.value;paint()}});
     form.addEventListener('finanze:filled',()=>{expr=input.value;paint()});
+    from?.addEventListener('change',paint);
     const sheet=$('#sheet'),typed=e=>{
       if(!form.isConnected){sheet.removeEventListener('keydown',typed);return}
       if(e.target.matches('input:not(.pad-source input),select,textarea')||e.metaKey||e.ctrlKey)return;
@@ -72,10 +85,11 @@
 
     /* Scorrimento: il tocco semplice non salva; tastiera e lettore schermo sì. */
     let start=null,dx=0,max=0,armed=false;
-    const reset=()=>{start=null;dx=0;button.style.transform='';track.classList.remove('dragging')};
+    const progress=p=>{track.style.setProperty('--p',p);screen.style.setProperty('--p',p)};
+    const reset=()=>{start=null;dx=0;button.style.transform='';track.classList.remove('dragging');progress(0)};
     button.addEventListener('pointerdown',e=>{if(!e.isPrimary||!track.classList.contains('ready'))return;start=e.clientX;max=track.clientWidth-button.offsetWidth-10;button.setPointerCapture(e.pointerId);track.classList.add('dragging')});
-    button.addEventListener('pointermove',e=>{if(start==null)return;dx=Math.min(max,Math.max(0,e.clientX-start));button.style.transform='translateX('+dx+'px)'});
-    button.addEventListener('pointerup',()=>{if(start==null)return;const done=dx>max*.75;reset();if(done){armed=true;form.requestSubmit(button);armed=false}});
+    button.addEventListener('pointermove',e=>{if(start==null)return;dx=Math.min(max,Math.max(0,e.clientX-start));button.style.transform='translateX('+dx+'px)';progress(max?dx/max:0)});
+    button.addEventListener('pointerup',()=>{if(start==null)return;const done=dx>max*.75;if(done){const r=button.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2}}reset();if(done){armed=true;form.requestSubmit(button);armed=false}});
     button.addEventListener('pointercancel',reset);
     button.addEventListener('click',e=>{
       if(armed)return;
@@ -84,11 +98,15 @@
     expr=input.value||'';paint();
   }
 
+  let origin=null;
   function done(amount,text){
     $('.done-screen')?.remove();
     const screen=el('button','done-screen');screen.type='button';
-    screen.append(el('span','done-check','✓'),el('strong','',amount),el('span','',text),el('small','','Tocca per chiudere'));
-    const close=()=>{screen.classList.add('leaving');setTimeout(()=>screen.remove(),still()?0:220)};
+    const at=origin||{x:innerWidth/2,y:innerHeight*.85};origin=null;
+    screen.style.setProperty('--x',at.x+'px');screen.style.setProperty('--y',at.y+'px');
+    const check=el('span','done-check');check.innerHTML='<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" pathLength="1"/><path d="M15 27l8 8 15-17" pathLength="1"/></svg>';
+    screen.append(check,el('strong','',amount),el('span','',text),el('small','','Tocca per chiudere'));
+    let closed=false;const close=()=>{if(closed)return;closed=true;screen.classList.add('leaving');setTimeout(()=>{screen.remove();document.dispatchEvent(new Event('finanze:done-closed'))},still()?0:380)};
     screen.addEventListener('click',close);
     document.body.append(screen);
     setTimeout(close,2600);
@@ -96,18 +114,26 @@
 
   /* Scorrendo di lato si passa alla pagina accanto, nell'ordine della barra. */
   function swipePages(){
-    const main=$('main');let x=0,y=0,skip=true;
+    const main=$('main');let x=0,y=0,t0=0,axis='',page=null;
+    const neighbour=dx=>{const tabs=[...document.querySelectorAll('.tabbar .tab')],i=tabs.findIndex(t=>t.classList.contains('active'));return i<0?null:tabs[i+(dx<0?1:-1)]||null};
+    const back=()=>{if(!page)return;const n=page,from=n.style.transform;n.style.transform='';page=null;if(from&&!still())n.animate([{transform:from},{transform:'none'}],{duration:420,easing:'cubic-bezier(.34,1.32,.5,1)'})};
     main.addEventListener('touchstart',e=>{
-      skip=e.touches.length!==1||!!e.target.closest('input,select,textarea,summary,.segmented,#view-wedding,#view-movements');
-      x=e.touches[0].clientX;y=e.touches[0].clientY;
+      const t=e.touches[0];axis='';page=null;
+      if(e.touches.length!==1||t.clientX<24||t.clientX>innerWidth-24||e.target.closest('input,select,textarea,summary,.segmented,#view-wedding,#view-movements'))return;
+      x=t.clientX;y=t.clientY;t0=e.timeStamp;page=document.querySelector('.view.active');
+    },{passive:true});
+    main.addEventListener('touchmove',e=>{
+      if(!page)return;
+      const dx=e.touches[0].clientX-x,dy=e.touches[0].clientY-y;
+      if(!axis){if(Math.hypot(dx,dy)<10)return;axis=Math.abs(dx)>Math.abs(dy)*1.6?'x':'y';if(axis==='y'){page=null;return}page.classList.remove('enter-next','enter-prev')}
+      if(!still())page.style.transform='translateX('+dx*(neighbour(dx)?.55:.16)+'px)';
     },{passive:true});
     main.addEventListener('touchend',e=>{
-      if(skip)return;
-      const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
-      if(Math.abs(dx)<80||Math.abs(dy)>Math.abs(dx)*.5||x<24||x>innerWidth-24)return;
-      const tabs=[...document.querySelectorAll('.tabbar .tab')],i=tabs.findIndex(t=>t.classList.contains('active'));
-      const next=tabs[i+(dx<0?1:-1)];if(i>=0&&next)next.click();
+      if(!page||axis!=='x')return back();
+      const dx=e.changedTouches[0].clientX-x,next=neighbour(dx);
+      if(next&&(Math.abs(dx)>90||Math.abs(dx)>40&&Math.abs(dx)/Math.max(1,e.timeStamp-t0)>.5)){page.style.transform='';page=null;next.click()}else back();
     },{passive:true});
+    main.addEventListener('touchcancel',back,{passive:true});
   }
 
   document.addEventListener('DOMContentLoaded',()=>{

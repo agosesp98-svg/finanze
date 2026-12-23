@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check all browser scripts
         run: |
-          for file in db.js engine.js spendable-guard.js app.js appearance.js projection-details.js recurrence-controls.js plan-patch.js goal-priority.js plan-update-ui.js sw.js salary-guide.js app-updater.js wedding.js motion.js flow.js; do node --check "$file"; done
+          for file in db.js engine.js spendable-guard.js app.js appearance.js projection-details.js recurrence-controls.js plan-patch.js goal-priority.js plan-update-ui.js sw.js salary-guide.js app-updater.js wedding.js motion.js flow.js fx.js; do node --check "$file"; done
       - name: Run financial regression tests
         run: |
           node tests/engine.test.js
