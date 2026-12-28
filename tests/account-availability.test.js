@@ -82,7 +82,7 @@ assert.equal(renamedKind.budgetsAssigned,false,'Budget trasversali');
 money(renamedKind.primary.reservedDue,126.17,'Actual outstanding ISP bills');
 money(renamedKind.primary.budgetReserved,0,'No daily budgets incorrectly assigned to ISP');
 money(renamedKind.primary.free,355.63,'Actual free ISP cash');
-money(renamedKind.totalBudget,410.59,'Budget residuo complessivo');
+money(renamedKind.totalBudget,423.09,'Residuo dei budget, con almeno una settimana su quello sforato');
 money(renamedKind.accounts.find(x=>x.id===2).shortfall,0,'Nessun deficit fittizio sulla carta');
 money(renamedKind.spendingAvailable,142.22,'Margine complessivo');
 

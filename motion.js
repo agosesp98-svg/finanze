@@ -36,7 +36,7 @@
     box.append(track,legend);
     box.dataset.day=String(gone);
     $('.spend-meta',card).before(box);
-    card.setAttribute('aria-label','Puoi spendere '+$('#spendValue').textContent+'. '+countdown+'. Apri il dettaglio del saldo e degli impegni.');
+    card.setAttribute('aria-label',$('#spendLabel').textContent+' '+$('#spendValue').textContent+'. '+countdown+'. Apri il dettaglio del saldo e degli impegni.');
   }
 
   /* Riepilogo visibile anche a sezione chiusa. */

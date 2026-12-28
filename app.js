@@ -30,6 +30,7 @@ const FinanceApp=(()=>{
       if(cash){await FinanceDB.put('accounts',{...cash,archived:false});await load()}
       else if(!state.accounts.some(x=>norm(x.kind)==='contanti')){await FinanceDB.add('accounts',{name:'Contanti',kind:'Contanti',balance:0,protected:false,archived:false,order:state.accounts.length});await load()}
     }
+    if(!state.settings.some(x=>x.key==='weeklyCushion')){await saveSetting('weeklyCushion',30)}
     const cycle=await FinanceEngine.syncBudgetCycle(FinanceDB,state);if(cycle.changed)await load();
     const schedules=await FinanceEngine.repairSchedules(FinanceDB,state);if(schedules.changed)await load();
   }
@@ -60,29 +61,28 @@ const FinanceApp=(()=>{
       banner.classList.add('show','warning');
       banner.innerHTML='<span class="status-dot"></span><span>'+warnings.map(w=>'Sposta '+money(w.shortfall)+' su <b>'+esc(w.name)+'</b> per gli addebiti').join(' · ')+'.</span>';
     }
-    const short=availability.margin<0;
+    const short=availability.free<0;
     $('#spendCard').classList.toggle('danger',short);
-    $('#spendLabel').textContent=(short?'Ti mancano da qui al ':'Ti restano fino al ')+dateLong.format(parse(availability.salary));
-    const big=money(short?-availability.margin:availability.spendingAvailable),cut=big.lastIndexOf(',');
+    $('#spendLabel').textContent=(short?'Ti mancano da qui al ':'Liberi fino al ')+dateLong.format(parse(availability.salary));
+    const big=money(Math.abs(availability.free)),cut=big.lastIndexOf(',');
     $('#spendValue').innerHTML=esc(big.slice(0,cut))+'<span class="cents">'+esc(big.slice(cut))+'</span>';
     renderHomeFeed(now);
     const days=availability.daysLeft;
-    $('#spendDaily').textContent=short?'Rivedi le spese prima di pagare altro':money(availability.perDay)+' al giorno';
+    $('#spendDaily').textContent=short?(availability.margin<0?'Rivedi le spese prima di pagare altro':'Dopo le scadenze hai '+money(availability.margin)):money(availability.freePerDay)+' al giorno';
     $('#spendDays').textContent=short?'':days===1?'ultimo giorno':'per '+days+' giorni';
     const row=(label,value,cls='')=>'<div class="math-row '+cls+'"><span>'+label+'</span><strong>'+value+'</strong></div>';
     $('#homeMath').innerHTML=row('Nei portafogli',money(availability.liquid))+
       row('Scadenze da pagare','− '+money(availability.totalReserved))+
       (availability.goalReserved?row('Messi da parte per obiettivi','− '+money(availability.goalReserved)):'')+
-      row(short?'Mancano':'Ti restano',money(Math.abs(availability.margin)),'total'+(short?' negative':''));
+      availability.needItems.map(x=>row(esc(x.name),'− '+money(x.amount))).join('')+
+      row(short?'Mancano':'Liberi',money(Math.abs(availability.free)),'total'+(short?' negative':''));
     const budgets=state.budgets.filter(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0);
     $('#homeSpendingLedger').hidden=!budgets.length;
     $('#homeSpendingValue').textContent=money(availability.totalBudget);
-    const budgetGap=availability.totalBudget-availability.spendingAvailable;
     const budgetNote=$('#homeSpendingNote');
-    budgetNote.classList.toggle('budget-warning',budgetGap>0);
-    budgetNote.textContent=budgetGap>0?'I budget superano di '+money(budgetGap)+' quello che ti resta.'
-      :'Se li rispetti, avanzano '+money(availability.spendingAvailable-availability.totalBudget)+'.';
-    $('#homeBudgets').innerHTML=budgets.map(b=>{const target=FinanceEngine.budgetTarget(b),spent=Number(b.spent||0),over=spent>target;return '<button type="button" class="home-budget'+(over?' over':'')+'" data-budget="'+b.id+'"><span><b>'+esc(b.name)+'</b><strong>'+(over?'oltre di '+money(spent-target):money(FinanceEngine.budgetNeed(b,availability.daysLeft)))+'</strong></span><i><em style="width:'+clamp(spent/target*100,0,100)+'%"></em></i></button>'}).join('');
+    budgetNote.classList.toggle('budget-warning',availability.totalBudget>availability.spendingAvailable);
+    budgetNote.textContent='Ogni budget vale un quarto a settimana, almeno una anche se superato. La benzina conta per quello che resta.';
+    $('#homeBudgets').innerHTML=budgets.map(b=>{const target=FinanceEngine.budgetTarget(b),spent=Number(b.spent||0),over=spent>target;return '<button type="button" class="home-budget'+(over?' over':'')+'" data-budget="'+b.id+'"><span><b>'+esc(b.name)+'</b><strong>'+money(FinanceEngine.budgetNeed(b,availability.daysLeft))+(over?' <small>superato di '+money(spent-target)+'</small>':'')+'</strong></span><i><em style="width:'+clamp(spent/target*100,0,100)+'%"></em></i></button>'}).join('');
     $('#homePayday').textContent='Poi arriva lo stipendio: '+money(FinanceEngine.projectedIncome(state,availability.salary.slice(0,7)));
     const currentCycle=FinanceEngine.cycleStart(state.settings,now).slice(0,7);
     const breakdown=FinanceEngine.monthBreakdown(state,currentCycle,now);
@@ -764,14 +764,14 @@ const FinanceApp=(()=>{
     };
   }
 
-  function openSettings(){const m=model(),primary=Number(setting('primaryAccountId',m.primary?.id||0)),spending=FinanceEngine.accountAvailability(state).spendingAccountId;openSheet('Impostazioni',`<div class="sheet-section"><h3>Conti</h3><div class="list-card">${state.accounts.filter(a=>!a.archived).map(a=>`<button class="list-row" data-account="${a.id}" type="button"><span class="row-icon">${svg(a.protected?'lock':'wallet')}</span><span class="row-copy"><b>${esc(a.name)}</b><span>${a.protected?'Protetto':esc(a.kind||'Conto')}</span></span><span class="row-value">${money(a.balance)}</span><span class="chevron">›</span></button>`).join('')}</div><button class="text-button" data-new-account type="button">+ Aggiungi conto</button></div><div class="sheet-section"><h3>Stipendio e sicurezza</h3><form id="salarySettings" class="form"><div class="form-grid"><div class="field"><label for="setSalary">Netto mensile</label><input id="setSalary" type="number" min="0" step="0.01" value="${m.salaryNet||''}"></div><div class="field"><label for="setSalaryDate">Prossimo accredito</label><input id="setSalaryDate" type="date" value="${m.salary}"></div></div><div class="field"><label for="setPrimary">Conto principale per addebiti</label><select id="setPrimary">${accountOptions(primary,false)}</select></div><p class="helper">I budget sono condivisi fra tutti i portafogli spendibili. Il conto principale è solo il riferimento per gli addebiti senza conto assegnato.</p><button class="secondary-button">Aggiorna</button></form></div><div class="sheet-section"><h3>Categorie spesa extra</h3><div id="categoryChips" class="category-chips">${categoryChips()}</div><div class="category-add"><input id="categoryName" placeholder="Nuova categoria"><button id="addCategory" class="secondary-button" type="button">Aggiungi</button></div><p class="helper">Tracciano spese senza trasformarle in budget mensili.</p></div><div class="sheet-section"><h3>Dati</h3><div class="stack"><button class="secondary-button" data-backup type="button">Esporta backup</button><button class="secondary-button" data-incremental-import type="button">Applica aggiornamento privato</button><p class="helper">Modifica soltanto le voci previste nel file, dopo la verifica. Saldi e movimenti non vengono toccati.</p><details class="payment-fields"><summary>Ripristino e strumenti avanzati</summary><button class="secondary-button" data-import type="button">Ripristina backup completo</button><button class="secondary-button" data-import-plan type="button">Importa piano completo (precedente formato)</button><p class="helper">Il ripristino sostituisce i dati locali. Prima esporta un backup.</p></details><button class="danger-button" data-reset type="button">Azzera dati locali</button></div></div>
+  function openSettings(){const m=model(),primary=Number(setting('primaryAccountId',m.primary?.id||0)),spending=FinanceEngine.accountAvailability(state).spendingAccountId;openSheet('Impostazioni',`<div class="sheet-section"><h3>Conti</h3><div class="list-card">${state.accounts.filter(a=>!a.archived).map(a=>`<button class="list-row" data-account="${a.id}" type="button"><span class="row-icon">${svg(a.protected?'lock':'wallet')}</span><span class="row-copy"><b>${esc(a.name)}</b><span>${a.protected?'Protetto':esc(a.kind||'Conto')}</span></span><span class="row-value">${money(a.balance)}</span><span class="chevron">›</span></button>`).join('')}</div><button class="text-button" data-new-account type="button">+ Aggiungi conto</button></div><div class="sheet-section"><h3>Stipendio e sicurezza</h3><form id="salarySettings" class="form"><div class="form-grid"><div class="field"><label for="setSalary">Netto mensile</label><input id="setSalary" type="number" min="0" step="0.01" value="${m.salaryNet||''}"></div><div class="field"><label for="setSalaryDate">Prossimo accredito</label><input id="setSalaryDate" type="date" value="${m.salary}"></div></div><div class="field"><label for="setPrimary">Conto principale per addebiti</label><select id="setPrimary">${accountOptions(primary,false)}</select></div><p class="helper">I budget sono condivisi fra tutti i portafogli spendibili. Il conto principale è solo il riferimento per gli addebiti senza conto assegnato.</p><div class="field"><label for="setCushion">Cuscinetto a settimana per svago e imprevisti (€)</label><input id="setCushion" type="number" min="0" step="1" inputmode="decimal" value="${Number(setting('weeklyCushion',30))}"></div><button class="secondary-button">Aggiorna</button></form></div><div class="sheet-section"><h3>Categorie spesa extra</h3><div id="categoryChips" class="category-chips">${categoryChips()}</div><div class="category-add"><input id="categoryName" placeholder="Nuova categoria"><button id="addCategory" class="secondary-button" type="button">Aggiungi</button></div><p class="helper">Tracciano spese senza trasformarle in budget mensili.</p></div><div class="sheet-section"><h3>Dati</h3><div class="stack"><button class="secondary-button" data-backup type="button">Esporta backup</button><button class="secondary-button" data-incremental-import type="button">Applica aggiornamento privato</button><p class="helper">Modifica soltanto le voci previste nel file, dopo la verifica. Saldi e movimenti non vengono toccati.</p><details class="payment-fields"><summary>Ripristino e strumenti avanzati</summary><button class="secondary-button" data-import type="button">Ripristina backup completo</button><button class="secondary-button" data-import-plan type="button">Importa piano completo (precedente formato)</button><p class="helper">Il ripristino sostituisce i dati locali. Prima esporta un backup.</p></details><button class="danger-button" data-reset type="button">Azzera dati locali</button></div></div>
   <div class="sheet-section app-version-panel">
     <h3>Aggiornamenti dell’app</h3>
     <p class="helper">Versione installata: <strong id="finanzeVersionLabel">Rilevamento...</strong></p>
     <button class="secondary-button" type="button" data-check-updates>Verifica aggiornamenti e ricarica</button>
     <p id="finanzeUpdateStatus" class="helper" role="status" aria-live="polite"></p>
     <p class="helper">L’aggiornamento non cancella conti, movimenti o piani salvati su questo dispositivo.</p>
-  </div>`);$('#salarySettings').onsubmit=async e=>{e.preventDefault();await saveSetting('salaryNet',Number($('#setSalary').value||0));await saveSetting('nextSalaryDate',$('#setSalaryDate').value);await saveSetting('primaryAccountId',Number($('#setPrimary').value)||null);closeSheet();await refresh('Impostazioni aggiornate')};$('#addCategory').onclick=async()=>{const value=$('#categoryName').value.trim();if(!value)return;if(!customCategories.some(x=>norm(x)===norm(value)))customCategories.push(value);await saveCustomCategories();$('#categoryName').value='';$('#categoryChips').innerHTML=categoryChips()}}
+  </div>`);$('#salarySettings').onsubmit=async e=>{e.preventDefault();await saveSetting('salaryNet',Number($('#setSalary').value||0));await saveSetting('nextSalaryDate',$('#setSalaryDate').value);await saveSetting('primaryAccountId',Number($('#setPrimary').value)||null);await saveSetting('weeklyCushion',Math.max(0,Number($('#setCushion').value)||0));closeSheet();await refresh('Impostazioni aggiornate')};$('#addCategory').onclick=async()=>{const value=$('#categoryName').value.trim();if(!value)return;if(!customCategories.some(x=>norm(x)===norm(value)))customCategories.push(value);await saveCustomCategories();$('#categoryName').value='';$('#categoryChips').innerHTML=categoryChips()}}
   function categoryChips(){return customCategories.length?customCategories.map((c,i)=>`<button type="button" data-remove-category="${i}">${esc(c)} ×</button>`).join(''):'<span class="helper">Nessuna categoria extra.</span>'}
   async function saveCustomCategories(){customCategories=[...new Map(customCategories.map(x=>[norm(x),x])).values()].filter(Boolean);await saveSetting(CATEGORY_KEY,customCategories)}
 
@@ -799,8 +799,8 @@ const FinanceApp=(()=>{
     openSheet('Quanto resta davvero',
       '<div class="sheet-section availability-detail-top">'+
         '<div class="kpi-grid"><div class="kpi"><small>Liquidità totale</small><strong>'+money(v.liquid)+'</strong></div>'+
-        '<div class="kpi"><small>Margine dopo gli impegni</small><strong>'+money(v.margin)+'</strong></div></div>'+
-        '<p class="helper">Il budget residuo di '+money(v.totalBudget)+' è un limite di spesa, non denaro bloccato. I risparmi protetti sono esclusi.</p></div>'+
+        '<div class="kpi"><small>Dopo le scadenze</small><strong>'+money(v.margin)+'</strong></div></div>'+
+        '<p class="helper">Tolti anche '+money(v.needTotal)+' per budget e cuscinetto, '+(v.free<0?'mancano '+money(-v.free):'restano liberi '+money(v.free))+'. I risparmi protetti sono esclusi.</p></div>'+
       (v.goalItems.length?'<div class="sheet-section"><h3>Messi da parte per obiettivi · '+money(v.goalReserved)+'</h3><div class="allocation-list">'+v.goalItems.map(x=>'<div class="allocation-row"><span>'+esc(x.name)+'</span><strong>'+money(x.amount)+'</strong></div>').join('')+'</div></div>':'')+
       '<div class="sheet-section"><h3>Conto per conto</h3>'+rows+(v.manualWeddingReserved?'<p class="helper">Pagamenti Matrimonio da coprire dalla liquidità complessiva: '+money(v.manualWeddingReserved)+'</p>':'')+'</div>'+
       '<div class="sheet-section"><h3>Scadenze da coprire entro il '+esc(dueLabel(v.salary))+

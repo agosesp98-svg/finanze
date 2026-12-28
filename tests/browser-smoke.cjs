@@ -32,13 +32,13 @@ const server=http.createServer((req,res)=>{
       budgets:[{id:1,name:'Benzina',targetBudget:100,spent:0}],
       commitments:[{id:1,name:'Servizio test',amount:20,dueDate:date,accountId:1,active:true,recurring:true,cadence:'Mensile'}],
       expectedIncomes:[],goals:[],liabilities:[],movements:[],
-      settings:[{key:'primaryAccountId',value:1},{key:'salaryDay',value:10},{key:'salaryNet',value:900},{key:'activeBudgetCycle',value:cycle}],
+      settings:[{key:'primaryAccountId',value:1},{key:'salaryDay',value:10},{key:'salaryNet',value:900},{key:'activeBudgetCycle',value:cycle},{key:'weeklyCushion',value:0}],
       weddingProjects:[{id:'wedding-main',date:weddingDate,safetyBuffer:0,suppliers:[{id:'supplier',name:'Fornitore test',status:'agreed',grossTotal:40,installments:[{id:'advance',label:'Acconto',gross:40,plannedMy:20,paidByMe:0,due:date}]}],forecast:{incomes:{[month]:900},monthlyBase:100,reservePerMonth:0}}]
     }});
   });
   await page.reload();await wait();
   await page.locator('#spendValue').waitFor();
-  assert.equal(await page.locator('#spendValue').textContent(),await page.evaluate(()=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(1060)));
+  assert.equal(await page.locator('#spendValue').textContent(),await page.evaluate(()=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(960)));
   assert.equal(await page.locator('.tabbar .tab').count(),4);
   const balance=()=>page.evaluate(async()=>Number((await FinanceDB.get('accounts',1)).balance));
   const cash=()=>page.evaluate(async()=>Number((await FinanceDB.get('accounts',2)).balance));
@@ -71,7 +71,7 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(async()=>Number((await FinanceDB.get('accounts',2)).balance)===100);
   assert.equal((await ledger()).length,0);
   // Database commits precede asynchronous UI refresh; wait for its settled value.
-  await page.waitForFunction(()=>document.querySelector('#spendValue').textContent===new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(1060));
+  await page.waitForFunction(()=>document.querySelector('#spendValue').textContent===new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',useGrouping:'always',maximumFractionDigits:2}).format(960));
   // Wedding remains reachable and has correct selected main navigation.
   await page.locator('.tabbar [data-view=goals]').click();
   await page.locator('#goalWeddingShortcut').click();

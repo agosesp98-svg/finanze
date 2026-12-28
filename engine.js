@@ -9,13 +9,20 @@ const FinanceEngine=(()=>{
   const budgetTarget=b=>Number(b.targetBudget??b.budget??0);
   const budgetCeiling=b=>Number(b.ceilingBudget??b.budget??0);
 
-  // I budget si consumano a settimane (un quarto del totale ciascuna): conta solo ciò che serve
-  // per le settimane che mancano allo stipendio. La benzina non dipende dal calendario.
+  // Come ragionerebbe chi non vuole restare a secco: ogni budget vale un quarto a settimana e per le
+  // settimane che mancano si tiene ciò che resta, mai meno di una settimana (anche se è già sforato).
+  // La benzina non dipende dal calendario: vale quello che resta.
+  const isFuel=b=>/benzina|carburante/.test(norm(b.name));
   function budgetNeed(b,daysLeft){
     const target=budgetTarget(b),rest=Math.max(0,Math.round((target-Number(b.spent||0))*100)/100);
-    if(/benzina|carburante/.test(norm(b.name)))return rest;
-    return Math.min(rest,Math.round(target/4*Math.ceil(Math.max(1,daysLeft)/7)*100)/100);
+    if(isFuel(b))return rest;
+    const week=target/4,weeks=Math.ceil(Math.max(1,daysLeft)/7);
+    return Math.round(Math.min(Math.max(rest,week),week*weeks)*100)/100;
   }
+  // Un intero ciclo dura più di quattro settimane.
+  const cycleNeed=(b,days)=>isFuel(b)?budgetTarget(b):Math.round(budgetTarget(b)/4*days/7*100)/100;
+  // Cuscinetto settimanale per ciò che non ha un budget: svago e imprevisti.
+  const cushionPerWeek=settings=>Math.max(0,Number(setting(settings,'weeklyCushion',0))||0);
 
   function salaryDate(settings,now=new Date()){
     const configured=String(setting(settings,'nextSalaryDate','')||'');
@@ -305,7 +312,10 @@ const FinanceEngine=(()=>{
     const currentKey=monthKey(cycleStart(settings,now));
     const budgetItems=budgets.filter(b=>!b.archived&&budgetTarget(b)>0)
       .map(b=>({kind:'budget',id:b.id,name:b.name,
-        amount:key===currentKey?budgetNeed(b,daysBetween(iso(now),end)):budgetTarget(b)}));
+        amount:key===currentKey?budgetNeed(b,daysBetween(iso(now),end)):cycleNeed(b,daysBetween(start,end))}));
+    const cushion=cushionPerWeek(settings);
+    if(cushion)budgetItems.push({kind:'cushion',id:'cushion',name:'Svago e imprevisti',
+      amount:Math.round(cushion*(key===currentKey?Math.ceil(Math.max(1,daysBetween(iso(now),end))/7):daysBetween(start,end)/7)*100)/100});
     const budgetTotal=budgetItems.reduce((s,x)=>s+x.amount,0);
     const scheduled=[...scheduledCommitments(commitments,parse(start),3,liabilities),...(snapshot.excludeWeddingObligations?[]:weddingObligations(snapshot.weddingProjects||[]))];
     const pending=scheduled.filter(x=>!x.archived&&x.active!==false&&!x.paidDate
@@ -493,7 +503,13 @@ const FinanceEngine=(()=>{
     const margin=moneyRound(liquid-totalReserved-goals.total);
     const daysLeft=Math.max(1,daysBetween(today,salary));
     const spendable=Math.max(0,margin);
-    return{today,salary,cycleStart:cycleStart(settings,now),
+    // "Liberi": ciò che resta tolti anche la spesa delle prossime settimane e il cuscinetto.
+    const needItems=budgets.filter(b=>!b.archived&&budgetTarget(b)>0).map(b=>({id:b.id,name:b.name,amount:budgetNeed(b,daysLeft),
+      over:moneyRound(Math.max(0,Number(b.spent||0)-budgetTarget(b)))}));
+    const cushion=moneyRound(cushionPerWeek(settings)*Math.ceil(daysLeft/7));
+    if(cushion)needItems.push({id:'cushion',name:'Svago e imprevisti',amount:cushion,over:0});
+    const needTotal=moneyRound(needItems.reduce((s,x)=>s+x.amount,0)),free=moneyRound(margin-needTotal);
+    return{needItems,needTotal,free,freePerDay:free>0?Math.floor(free/daysLeft*100)/100:0,today,salary,cycleStart:cycleStart(settings,now),
       primaryAccountId:primary?.id??null,spendingAccountId:spending?.id??null,
       primary:rows.find(x=>x.isPrimary)||null,
       spending:rows.find(x=>x.isSpending)||null,accounts:rows,

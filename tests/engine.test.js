@@ -103,6 +103,7 @@ async function main(){
     assert.equal(b.salaryNet,1500);
     assert.equal(b.budgetTotal,397.5,'15 giorni allo stipendio: tre settimane su quattro');
     assert.equal(E.budgetNeed({name:'Spesa alimentare',targetBudget:400,spent:165.98},13),200);
+    assert.equal(E.budgetNeed({name:'Bar',targetBudget:80,spent:119.92},13),20,'sforato: si tiene comunque una settimana');
     assert.equal(E.budgetNeed({name:'Spesa alimentare',targetBudget:400,spent:165.98},7),100);
     assert.equal(E.budgetNeed({name:'Tabacco',targetBudget:40,spent:22},13),18,'mai oltre il residuo');
     assert.equal(E.budgetNeed({name:'Benzina',targetBudget:50,spent:5},3),45,'la benzina non dipende dalle settimane');
@@ -229,7 +230,7 @@ async function main(){
       budgets:[{id:1,name:'Vita',targetBudget:400,spent:150}],
       commitments:[],liabilities:[],goals:[],settings
     },'2026-12',on);
-    cents(future.budgetTotal,400,'per un ciclo futuro si considera il budget pieno');
+    cents(future.budgetTotal,442.86,'un ciclo di 31 giorni vale più di quattro settimane');
   }
 
   {
