@@ -106,6 +106,10 @@ async function main(){
     assert.equal(E.budgetNeed({name:'Bar',targetBudget:80,spent:119.92},13),20,'sforato: si tiene comunque una settimana');
     assert.equal(E.budgetNeed({name:'Spesa alimentare',targetBudget:400,spent:165.98},7),100);
     assert.equal(E.budgetNeed({name:'Tabacco',targetBudget:40,spent:22},13),18,'mai oltre il residuo');
+    const withCushion=[...settings,{key:'weeklyCushion',value:30},{key:'decemberCushion',value:50}];
+    const free=day=>E.accountAvailability({accounts:[{id:1,balance:1000}],budgets:[],commitments:[],liabilities:[],goals:[],settings:withCushion},day).free;
+    assert.equal(free(new Date(2026,11,28,12)),900,'dicembre: 50 a settimana per 2 settimane');
+    assert.equal(free(new Date(2027,0,28,12)),940,'altri mesi: 30 a settimana');
     assert.equal(E.budgetNeed({name:'Benzina',targetBudget:50,spent:5},3),45,'la benzina non dipende dalle settimane');
     cents(b.rateTotal,352.91);
     cents(b.recurringTotal,187.54);

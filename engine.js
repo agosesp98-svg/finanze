@@ -22,7 +22,11 @@ const FinanceEngine=(()=>{
   // Un intero ciclo dura più di quattro settimane.
   const cycleNeed=(b,days)=>isFuel(b)?budgetTarget(b):Math.round(budgetTarget(b)/4*days/7*100)/100;
   // Cuscinetto settimanale per ciò che non ha un budget: svago e imprevisti.
-  const cushionPerWeek=settings=>Math.max(0,Number(setting(settings,'weeklyCushion',0))||0);
+  // Il ciclo che parte a dicembre (feste comprese) ha un cuscinetto più alto.
+  const cushionPerWeek=(settings,start)=>{
+    const base=Math.max(0,Number(setting(settings,'weeklyCushion',0))||0);
+    return base&&String(start).slice(5,7)==='12'?Math.max(base,Number(setting(settings,'decemberCushion',0))||0):base;
+  };
 
   function salaryDate(settings,now=new Date()){
     const configured=String(setting(settings,'nextSalaryDate','')||'');
@@ -313,7 +317,7 @@ const FinanceEngine=(()=>{
     const budgetItems=budgets.filter(b=>!b.archived&&budgetTarget(b)>0)
       .map(b=>({kind:'budget',id:b.id,name:b.name,
         amount:key===currentKey?budgetNeed(b,daysBetween(iso(now),end)):cycleNeed(b,daysBetween(start,end))}));
-    const cushion=cushionPerWeek(settings);
+    const cushion=cushionPerWeek(settings,start);
     if(cushion)budgetItems.push({kind:'cushion',id:'cushion',name:'Svago e imprevisti',
       amount:Math.round(cushion*(key===currentKey?Math.ceil(Math.max(1,daysBetween(iso(now),end))/7):daysBetween(start,end)/7)*100)/100});
     const budgetTotal=budgetItems.reduce((s,x)=>s+x.amount,0);
@@ -506,7 +510,7 @@ const FinanceEngine=(()=>{
     // "Liberi": ciò che resta tolti anche la spesa delle prossime settimane e il cuscinetto.
     const needItems=budgets.filter(b=>!b.archived&&budgetTarget(b)>0).map(b=>({id:b.id,name:b.name,amount:budgetNeed(b,daysLeft),
       over:moneyRound(Math.max(0,Number(b.spent||0)-budgetTarget(b)))}));
-    const cushion=moneyRound(cushionPerWeek(settings)*Math.ceil(daysLeft/7));
+    const cushion=moneyRound(cushionPerWeek(settings,cycleStart(settings,now))*Math.ceil(daysLeft/7));
     if(cushion)needItems.push({id:'cushion',name:'Svago e imprevisti',amount:cushion,over:0});
     const needTotal=moneyRound(needItems.reduce((s,x)=>s+x.amount,0)),free=moneyRound(margin-needTotal);
     return{needItems,needTotal,free,freePerDay:free>0?Math.floor(free/daysLeft*100)/100:0,today,salary,cycleStart:cycleStart(settings,now),
