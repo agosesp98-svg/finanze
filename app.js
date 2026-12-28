@@ -44,7 +44,7 @@ const FinanceApp=(()=>{
 
   function accountIcon(a){const initials=esc((a.name||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase());return `<span class="account-fallback">${a.protected?'🔒':norm(a.kind).includes('contant')?'€':initials}</span>`}
   let renderedDay='',dayRefreshRunning=false;
-  function render(){renderToday();renderMovements();renderPlan();renderGoals();renderedDay=today()}
+  function render(){renderToday();renderMovements();renderPlan();renderGoals();renderedDay=today();document.dispatchEvent(new Event('finanze:rendered'))}
   async function checkDayChange(){
     if(document.hidden||!renderedDay||renderedDay===today()||dayRefreshRunning)return;
     dayRefreshRunning=true;
@@ -489,7 +489,7 @@ const FinanceApp=(()=>{
       const cycle=FinanceEngine.cycleStart(state.settings,new Date());
       if(date>today())throw Error('Per una spesa futura, crea una scadenza nel Piano.');
       if(choice.budget&&FinanceEngine.cycleStart(state.settings,parse(date))!==cycle)throw Error('Per un movimento di un ciclo precedente usa una categoria senza budget attivo.');
-      const id=await FinanceDB.recordMovement({type:mode,date,title,amount,accountId:account.id,budgetId:choice.budget?.id??null,category:choice.budget?.name||choice.custom||(mode==='expense'?'Da classificare':$('#mvSalary')?.checked?'Stipendio':''),budgetCycle:cycle});
+      const id=await FinanceDB.recordMovement({type:mode,date,title:title||choice.budget?.name||choice.custom||'',amount,accountId:account.id,budgetId:choice.budget?.id??null,category:choice.budget?.name||choice.custom||(mode==='expense'?'Da classificare':$('#mvSalary')?.checked?'Stipendio':''),budgetCycle:cycle});
       closeSheet();await refresh();document.dispatchEvent(new CustomEvent('finanze:saved',{detail:{amount:money(amount),text:mode==='expense'?'Spesa registrata da '+account.name:'Entrata registrata su '+account.name}}));toast(mode==='expense'?'Spesa registrata':'Entrata registrata',id);
       document.dispatchEvent(new Event('finanze:wedding-movements-changed'));
     }catch(err){$('#mvError').textContent=err.message||'Registrazione non riuscita.';btn.disabled=false}
@@ -809,7 +809,17 @@ const FinanceApp=(()=>{
       '<p class="helper availability-disclaimer">Importi e date si basano sui dati presenti nell’app.</p>');
   }
 
-  async function exportBackup(){const payload=await FinanceDB.exportAll(),blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`finanze-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup esportato')}
+  async function exportBackup(){
+    const payload=await FinanceDB.exportAll(),name=`finanze-backup-${today()}.json`,text=JSON.stringify(payload,null,2);
+    const file=typeof File==='function'?new File([text],name,{type:'application/json'}):null;
+    let saved=false;
+    // Su iPhone il foglio di condivisione permette "Salva su File".
+    if(file&&matchMedia('(pointer: coarse)').matches&&navigator.canShare?.({files:[file]})){
+      try{await navigator.share({files:[file]});saved=true}catch(err){if(err?.name==='AbortError')return}
+    }
+    if(!saved){const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+    await saveSetting('lastBackupAt',today());render();toast('Backup esportato');
+  }
   async function importIncremental(file){
     if(!file)return;
     try{
@@ -878,6 +888,6 @@ const FinanceApp=(()=>{
   document.addEventListener('finanze:finance-changed',()=>refresh().catch(err=>{console.error(err);toast('Impossibile aggiornare i saldi')}));
 
   async function init(){try{await load();await consumeRatePatch();await maintain();await load();render();bind();document.addEventListener('visibilitychange',checkDayChange);window.addEventListener('focus',checkDayChange);window.addEventListener('pageshow',checkDayChange);setInterval(checkDayChange,30000);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(r=>r.update()).catch(()=>{})}catch(err){console.error(err);toast('Errore nel caricamento dei dati')}requestAnimationFrame(()=>setTimeout(()=>$('#boot').classList.add('hide'),120))}
-  return{init};
+  return{init,openSheet,closeSheet,toast,state:()=>state};
 })();
 document.addEventListener('DOMContentLoaded',FinanceApp.init);

@@ -274,3 +274,22 @@ input[type="date"]::-webkit-date-and-time-value{min-height:1.4em;margin:0;text-a
 @media(prefers-color-scheme:dark){.pay-after.short,.pay-after.short b{color:#ff8a80}}
 .sheet .pay-row select{text-overflow:ellipsis;padding-right:2px}
 @media(max-width:360px){.sheet .pay-row select{font-size:16px;letter-spacing:-.02em}.pay-row{padding:0 10px;gap:8px}}
+
+/* Allinea saldi, suggerimenti, budget residuo, avvisi */
+.wide-action{width:100%;margin:0 0 14px}
+#extraAlerts:empty{display:none}
+#extraAlerts{margin-bottom:12px}
+#extraAlerts .activity-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.align-row{border:1px solid var(--separator);border-radius:16px;background:var(--surface-solid);padding:10px 14px;min-width:0}
+.align-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.align-head label{font-weight:650;min-width:0;overflow-wrap:anywhere}
+.sheet .align-head input{width:9.5em;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.sheet .align-extra select,.sheet .align-extra input{width:100%;min-width:0;min-height:44px;margin-top:8px;font-size:16px}
+.align-diff{margin:8px 0 0;font-size:13px;color:var(--secondary)}
+.sheet.keypad .suggest-chips{order:1;flex:none;min-width:0}
+.budget-left{margin:6px 0 0;font-size:13px;color:var(--secondary)}
+.budget-left.over{color:#c22f27;font-weight:650}
+@media(prefers-color-scheme:dark){.budget-left.over{color:#ff8a80}}
+.sheet .align-head input,.sheet .align-extra select,.sheet .align-extra input{box-sizing:border-box;border:1px solid var(--separator);border-radius:12px;background:var(--surface);color:var(--text);padding:8px 12px;min-height:44px;font:inherit;font-size:16px}
+.sheet.keypad .pad-screen .budget-left{margin:0}
+@media(max-height:900px){.sheet.keypad .form:has(.suggest-chips) .pad button{min-height:44px;height:44px}.sheet.keypad .form:has(.suggest-chips) .pad-screen{padding:0}.sheet.keypad .form:has(.suggest-chips) .pad-result:empty{display:none}}
