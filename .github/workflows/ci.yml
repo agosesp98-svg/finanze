@@ -15,11 +15,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check all browser scripts
         run: |
-          for file in db.js engine.js spendable-guard.js app.js extras.js appearance.js projection-details.js recurrence-controls.js plan-patch.js goal-priority.js plan-update-ui.js sw.js salary-guide.js app-updater.js wedding.js motion.js flow.js fx.js; do node --check "$file"; done
+          for file in db.js engine.js spendable-guard.js app.js ideas.js extras.js appearance.js projection-details.js recurrence-controls.js plan-patch.js goal-priority.js plan-update-ui.js sw.js salary-guide.js app-updater.js wedding.js motion.js flow.js fx.js; do node --check "$file"; done
       - name: Run financial regression tests
         run: |
           node tests/engine.test.js
           node tests/extras.test.js
+          node tests/ideas.test.js
           node tests/logic.test.js
           node tests/account-availability.test.js
           node tests/backup-import.test.js

@@ -641,6 +641,69 @@ const FinanceDB=(()=>{
     });
   }
 
+  // Soldi prestati o anticipati: muovono il saldo senza contare come spesa o entrata.
+  function creditTransaction(work){
+    return open().then(db=>new Promise((resolve,reject)=>{
+      const tx=db.transaction(['accounts','movements','settings'],'readwrite');
+      const stores={accounts:tx.objectStore('accounts'),movements:tx.objectStore('movements'),settings:tx.objectStore('settings')};
+      let fault=null;const fail=msg=>{fault=Error(msg);tx.abort()};
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(fault||tx.error||Error('Operazione annullata.'));
+      stores.settings.get('credits').onsuccess=e=>{
+        const list=e.target.result?.value||[];
+        work(stores,list,fail,next=>stores.settings.put({key:'credits',value:next}));
+      };
+    }));
+  }
+  const toCents=n=>Math.round(Number(n)*100)/100;
+  function moveForCredit(stores,fail,{accountId,amount,direction,date,title},done){
+    stores.accounts.get(Number(accountId)).onsuccess=e=>{
+      const a=e.target.result;if(!a||a.archived)return fail('Portafoglio non disponibile.');
+      const balance=toCents(Number(a.balance||0)+(direction==='in'?amount:-amount));
+      if(balance<0)return fail('Saldo insufficiente su questo conto.');
+      stores.accounts.put({...a,balance});
+      const add=stores.movements.add({type:'credit',direction,date,title,amount,accountId:a.id,category:'Da riavere'});
+      add.onsuccess=()=>done(add.result);
+    };
+  }
+  async function addCredit(input){
+    const amount=toCents(input?.amount),who=String(input?.who||'').trim();
+    if(!who||!(amount>0))throw Error('Scrivi chi te li deve e l’importo.');
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    return creditTransaction((stores,list,fail,save)=>{
+      const record={id,who,what:String(input.what||'').trim(),amount,returned:0,date:input.date,moves:[]};
+      if(input.alreadyOut)return save([...list,record]);
+      moveForCredit(stores,fail,{accountId:input.accountId,amount,direction:'out',date:input.date,title:'Prestati a '+who},moveId=>save([...list,{...record,moves:[moveId]}]));
+    });
+  }
+  async function returnCredit(id,value,accountId,date){
+    const amount=toCents(value);
+    return creditTransaction((stores,list,fail,save)=>{
+      const record=list.find(c=>c.id===id);if(!record)return fail('Voce non trovata.');
+      if(!(amount>0)||amount>toCents(record.amount-record.returned))return fail('L’importo supera quello ancora da riavere.');
+      moveForCredit(stores,fail,{accountId,amount,direction:'in',date,title:'Rientrati da '+record.who},moveId=>
+        save(list.map(c=>c.id===id?{...c,returned:toCents(c.returned+amount),moves:[...c.moves,moveId]}:c)));
+    });
+  }
+  async function removeCredit(id){
+    return creditTransaction((stores,list,fail,save)=>{
+      const record=list.find(c=>c.id===id);if(!record)return fail('Voce non trovata.');
+      stores.movements.getAll().onsuccess=e=>{
+        const mine=e.target.result.filter(m=>m.type==='credit'&&record.moves.includes(m.id)),delta=new Map();
+        for(const m of mine)delta.set(m.accountId,toCents((delta.get(m.accountId)||0)+(m.direction==='in'?-m.amount:m.amount)));
+        stores.accounts.getAll().onsuccess=e=>{
+          for(const [accountId,change] of delta){
+            const a=e.target.result.find(x=>x.id===accountId);if(!a)continue;
+            const balance=toCents(Number(a.balance||0)+change);
+            if(balance<0)return fail('Il saldo non basta per annullare: allinea prima il conto.');
+            stores.accounts.put({...a,balance});
+          }
+          for(const m of mine)stores.movements.delete(m.id);
+          save(list.filter(c=>c.id!==id));
+        };
+      };
+    });
+  }
+
   // Goal deposit: balances, movement and goal progress succeed or fail together.
   async function contributeGoal(input){
     const sum=Math.round(Number(input?.amount)*100)/100,gid=Number(input?.goalId),fromId=Number(input?.accountId),
@@ -937,6 +1000,6 @@ const FinanceDB=(()=>{
     });
   }
 
-  return{S,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,contributeGoal,saveAccount,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement,prepareIncremental,applyIncremental,prepareLinkedUndo,undoLinkedPayment};
+  return{S,addCredit,returnCredit,removeCredit,open,getAll,get,put,add,remove,clear,clearAll,exportAll,importAll,replacePlanningStores,receiveExpectedIncome,recordSalary,contributeGoal,saveAccount,payScheduledCommitment,recordWeddingPayment,applyWeddingAdjustment,applyUnifiedReconciliation,setSalaryForecast,recordMovement,recordTransfer,editableMovement,reviseQuickMovement,classifyMovement,prepareIncremental,applyIncremental,prepareLinkedUndo,undoLinkedPayment};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceDB;

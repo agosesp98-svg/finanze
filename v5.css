@@ -293,3 +293,15 @@ input[type="date"]::-webkit-date-and-time-value{min-height:1.4em;margin:0;text-a
 .sheet .align-head input,.sheet .align-extra select,.sheet .align-extra input{box-sizing:border-box;border:1px solid var(--separator);border-radius:12px;background:var(--surface);color:var(--text);padding:8px 12px;min-height:44px;font:inherit;font-size:16px}
 .sheet.keypad .pad-screen .budget-left{margin:0}
 @media(max-height:900px){.sheet.keypad .form:has(.suggest-chips) .pad button{min-height:44px;height:44px}.sheet.keypad .form:has(.suggest-chips) .pad-screen{padding:0}.sheet.keypad .form:has(.suggest-chips) .pad-result:empty{display:none}}
+.idea-result{display:flex;flex-direction:column;gap:10px}.idea-result h3{margin:8px 0 0;font-size:15px}
+.idea-verdict{padding:14px 16px;border-radius:18px;background:var(--surface-2)}.idea-verdict b{display:block;font-size:22px;font-weight:800;letter-spacing:-.01em}.idea-verdict span{color:var(--secondary);font-size:14px}
+.idea-verdict.yes{box-shadow:inset 4px 0 0 #1fbf4b}.idea-verdict.no{box-shadow:inset 4px 0 0 #e5484d}
+.idea-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.idea-row span{min-width:0;overflow-wrap:anywhere}.idea-row small{display:block;color:var(--secondary)}.idea-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.idea-bar i{display:block;height:6px;margin-top:4px;border-radius:3px;background:var(--surface-2);overflow:hidden}.idea-bar em{display:block;height:100%;border-radius:3px;background:var(--accent,#0a66d0)}
+.idea-item{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--separator);border-radius:16px}
+.idea-item .align-extra{display:grid;grid-template-columns:1fr 1fr;gap:8px}.idea-item .align-extra input,.idea-item .align-extra select{min-width:0;width:100%}
+#creditsTotal:not(:empty)::before{content:'· '}
+#eyeBtn .eye-slash{display:none}.hide-amounts #eyeBtn .eye-slash{display:block}
+.hide-amounts :is(#spendValue,#spendDaily,#heroSpent,.wallet-card strong,.account-available-note,.math-row strong,.row-value,.home-due-amount,.home-budget strong,#homeSpendingValue,#homeSpendingNote,#homePayday,#todayStatus span,#movementCycleExpenses,#movementCycleIncomes,#creditsTotal,#view-plan strong,#view-plan .list-row,#view-goals .panel,#view-wedding .panel strong,#extraAlerts small,#homeWeddingMeta){filter:blur(8px)}
+.hero>.afford{width:100%;margin-top:10px;opacity:calc(1 - var(--away,0))}
+#view-wallets .wide-action{display:block;width:calc(100% - 40px);margin:0 20px 10px}

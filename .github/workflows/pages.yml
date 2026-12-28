@@ -30,6 +30,7 @@ jobs:
           node --check spendable-guard.js
           node --check app.js
           node --check extras.js
+          node --check ideas.js
           node --check appearance.js
           node --check projection-details.js
           node --check recurrence-controls.js
@@ -47,6 +48,7 @@ jobs:
         run: |
           node tests/engine.test.js
           node tests/extras.test.js
+          node tests/ideas.test.js
           node tests/logic.test.js
           node tests/account-availability.test.js
           node tests/backup-import.test.js

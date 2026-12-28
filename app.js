@@ -178,7 +178,7 @@ const FinanceApp=(()=>{
     $('#heroBubbles').innerHTML=groups.slice(0,3).map((c,i)=>'<i style="--bubble:'+CARD_COLORS[i]+'">'+esc(c)+'</i>').join('')+(groups.length>3?'<i>+'+(groups.length-3)+'</i>':'');
     const recent=[...state.movements].sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.id)-Number(a.id)).slice(0,12);
     $('#homeMovements').innerHTML=recent.map(m=>{
-      const plus=m.type==='income',minus=m.type==='expense';
+      const plus=m.type==='income'||m.direction==='in',minus=m.type==='expense'||m.direction==='out';
       return '<button class="list-row feed-row" type="button" data-movement="'+m.id+'">'+avatar(m)+
         '<span class="row-copy"><b>'+esc(m.title||m.category||'Movimento')+'</b><span>'+esc(m.date?dueLabel(m.date):'')+'</span></span>'+
         '<span class="row-value'+(plus?' positive':'')+'">'+(plus?'+':minus?'−':'')+money(Math.abs(Number(m.amount||0)))+'</span></button>';
@@ -257,7 +257,7 @@ const FinanceApp=(()=>{
         header='<div class="movement-month-label">'+(parsed?esc(monthLabel.format(parsed)):'Senza data')+'</div>';
       }
       const account=state.accounts.find(x=>Number(x.id)===Number(m.accountId));
-      const positive=m.type==='income',negative=m.type==='expense';
+      const positive=m.type==='income'||m.direction==='in',negative=m.type==='expense'||m.direction==='out';
       const ic=positive?'down':negative?'up':m.type==='transfer'?'arrows':'edit';
       const sign=positive?'+':negative?'−':'';
       const cat=isUnclassified(m)?'Da classificare':m.category||'';
@@ -544,6 +544,7 @@ const FinanceApp=(()=>{
       const b=$('#undoLinkedPayment');if(b)b.onclick=async()=>{if(b.disabled||!confirm('Annullare solo la registrazione di questo pagamento?'))return;b.disabled=true;try{await FinanceDB.undoLinkedPayment(m.id);closeSheet();await refresh('Registrazione annullata: saldo e scadenza ripristinati');document.dispatchEvent(new Event('finanze:wedding-movements-changed'))}catch(err){const el=$('#undoLinkedError');if(el)el.textContent=err.message;b.disabled=false}};
       return;
     }
+    if(m.type==='credit'){openSheet('Dettaglio movimento',meta+'<p class="helper">Fa parte dei soldi da riavere: gestiscilo da lì.</p><button type="button" class="secondary-button" data-credits>Apri Soldi da riavere</button>');return}
     if(linked||m.type!=='expense'||FinanceEngine.cycleStart(state.settings,parse(m.date))!==cycle){
       openSheet('Dettaglio movimento',meta+'<p class="helper">'+(linked?'Questo movimento è collegato a un piano. Modificalo dalla relativa funzione per non alterare scadenze o saldi.':'Movimento storico o già riconciliato. Le modifiche monetarie sono disabilitate per proteggere i saldi.')+'</p>'+
         (m.weddingProjectId?'<button type="button" class="secondary-button" data-view="wedding">Apri Matrimonio</button>':m.liabilityId?'<button type="button" class="secondary-button" data-liability="'+esc(m.liabilityId)+'">Apri finanziamento</button>':''));
