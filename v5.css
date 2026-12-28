@@ -305,3 +305,4 @@ input[type="date"]::-webkit-date-and-time-value{min-height:1.4em;margin:0;text-a
 .hide-amounts :is(#spendValue,#spendDaily,#heroSpent,.wallet-card strong,.account-available-note,.math-row strong,.row-value,.home-due-amount,.home-budget strong,#homeSpendingValue,#homeSpendingNote,#homePayday,#todayStatus span,#movementCycleExpenses,#movementCycleIncomes,#creditsTotal,#view-plan strong,#view-plan .list-row,#view-goals .panel,#view-wedding .panel strong,#extraAlerts small,#homeWeddingMeta){filter:blur(8px)}
 .hero>.afford{width:100%;margin-top:10px;opacity:calc(1 - var(--away,0))}
 #view-wallets .wide-action{display:block;width:calc(100% - 40px);margin:0 20px 10px}
+.idea-verdict.warn{box-shadow:inset 4px 0 0 #e8a100}

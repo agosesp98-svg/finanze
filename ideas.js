@@ -10,7 +10,7 @@
   const nextMonth=(day,anchor)=>{const [y,m]=day.split('-').map(Number),key=m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0');return key+'-'+String(Math.min(anchor,lastDay(key))).padStart(2,'0')};
 
   /* Che cosa resta dopo una spesa ipotetica, ed eventualmente con uno stipendio diverso. Non salva nulla. */
-  function afford(engine,state,amount,{salaryOn='',salaryNet=null}={},now=new Date()){
+  function afford(engine,state,amount,{salaryOn='',salaryNet=null,budgetId=null}={},now=new Date()){
     let view=state;
     if(salaryOn){
       const rest=state.settings.filter(x=>x.key!=='nextSalaryDate'&&x.key!=='salaryDelayedTo');
@@ -24,10 +24,16 @@
       cash=cents(cash-Number(x.amount||0));
       if(cash<0)uncovered.push({name:x.name,amount:Number(x.amount||0),date:x.dueDate});
     }
+    const lines=state.budgets.filter(b=>!b.archived&&engine.budgetTarget(b)>0)
+      .map(b=>({id:b.id,name:b.name,rest:cents(Math.max(0,engine.budgetTarget(b)-Number(b.spent||0))),over:cents(Math.max(0,Number(b.spent||0)-engine.budgetTarget(b)))}));
+    const budgets=cents(lines.reduce((s,b)=>s+b.rest,0));
+    // Se la spesa rientra in un budget, quella parte è già messa da parte: non va contata due volte.
+    const covered=Math.min(amount,lines.find(b=>String(b.id)===String(budgetId))?.rest||0);
+    const free=cents(left-(budgets-covered));
     const cycle=engine.monthBreakdown(view,a.salary.slice(0,7),now);
     const income=salaryNet==null?cycle.salaryNet:salaryNet;
     return{left,days,perDay:left>0?Math.floor(left/days*100)/100:0,before:cents(a.margin),salary:a.salary,
-      uncovered,budgets:cents(a.totalBudget),income,nextFree:cents(income-cycle.plannedOutflow),nextOutflow:cents(cycle.plannedOutflow)};
+      uncovered,budgets,lines,covered,free,liquid:cents(a.liquid),reserved:cents(a.totalReserved),goals:cents(a.goalReserved),income,nextFree:cents(income-cycle.plannedOutflow),nextOutflow:cents(cycle.plannedOutflow)};
   }
 
   /* Uscite di un mese per voce, confrontate con il mese prima (stessi giorni se il mese è in corso). */
@@ -100,6 +106,8 @@
     const salary=FinanceEngine.accountAvailability(data()).salary;
     FinanceApp.openSheet('Me lo posso permettere?','<form id="affordForm" class="form">'+
       '<div class="field"><label for="afAmount">Quanto costa (€)</label><input id="afAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>'+
+      '<div class="field"><label for="afBudget">È una spesa di</label><select id="afBudget"><option value="">Altro, fuori dai budget</option>'+
+      data().budgets.filter(b=>!b.archived&&FinanceEngine.budgetTarget(b)>0).map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join('')+'</select></div>'+
       '<details class="more-fields"><summary>Prova uno stipendio diverso o in ritardo</summary>'+
       '<div class="field"><label for="afDate">Arriva il</label><input id="afDate" type="date" min="'+salary+'" value="'+salary+'"></div>'+
       '<div class="field"><label for="afSalary">Di quanto (€)</label><input id="afSalary" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Quello previsto"></div></details>'+
@@ -108,12 +116,20 @@
     const form=$('#affordForm'),out=$('#afResult');
     const paint=()=>{
       const amount=Math.max(0,Number($('#afAmount').value)||0),date=$('#afDate').value,net=$('#afSalary').value;
-      const r=afford(FinanceEngine,data(),amount,{salaryOn:date>salary?date:'',salaryNet:net===''?null:Math.max(0,Number(net))});
-      const ok=r.left>=0;
-      let html='<div class="idea-verdict '+(ok?'yes':'no')+'"><b>'+(!amount?(ok?'Oggi ti restano '+money(r.left):'Ti mancano '+money(-r.left)):ok?'Sì, ti restano '+money(r.left):'No, ti mancherebbero '+money(-r.left))+'</b>'+
-        '<span>'+(ok?money(r.perDay)+' al giorno fino al '+when(r.salary):'Prima dello stipendio del '+when(r.salary))+'</span></div>';
-      if(r.uncovered.length)html+='<p class="helper">Resterebbero scoperte:</p>'+r.uncovered.slice(0,4).map(x=>line(x.name,when(x.date),money(x.amount),'negative')).join('');
-      else if(ok&&r.left<r.budgets)html+='<p class="helper">Però non basta per rispettare i budget ('+money(r.budgets)+' ancora da spendere).</p>';
+      const r=afford(FinanceEngine,data(),amount,{salaryOn:date>salary?date:'',salaryNet:net===''?null:Math.max(0,Number(net)),budgetId:$('#afBudget').value||null});
+      const state=r.left<0?'no':r.free<0?'warn':'yes';
+      const title=state==='no'?(amount?'No, ':'')+'mancano '+money(-r.left)+' per le scadenze'
+        :state==='warn'?(amount?'Solo togliendo ':'I budget superano di ')+money(-r.free)+(amount?' ai budget':' quello che ti resta')
+        :(amount?'Sì, ti restano ':'Liberi oggi ')+money(r.free);
+      let html='<div class="idea-verdict '+state+'"><b>'+title+'</b><span>'+
+        (state==='no'?'Prima dello stipendio del ':state==='warn'?'Le scadenze sono coperte, i budget no, fino al ':'Scadenze e budget coperti fino al ')+when(r.salary)+'</span></div>';
+      const minus=n=>'− '+money(n);
+      html+='<h3>Il conto</h3>'+line('Nei portafogli','',money(r.liquid))+line('Scadenze da pagare','',minus(r.reserved))+
+        (r.goals?line('Messi da parte per obiettivi','',minus(r.goals)):'')+
+        r.lines.map(b=>line('Budget '+b.name,b.over?'Già superato di '+money(b.over):'Ancora da spendere',minus(b.rest))).join('')+
+        (amount?line('Questa spesa',r.covered?money(r.covered)+' sono già nel budget':'',minus(cents(amount-r.covered))):'')+
+        line(r.free<0?'Mancano':'Restano liberi','',money(Math.abs(r.free)),r.free<0?'negative':'');
+      if(r.uncovered.length)html+='<h3>Scadenze scoperte</h3>'+r.uncovered.slice(0,4).map(x=>line(x.name,when(x.date),money(x.amount),'negative')).join('');
       html+=line(r.nextFree<0?'Con lo stipendio dopo mancano':'Dallo stipendio dopo avanzano',money(r.income)+' meno '+money(r.nextOutflow)+' tra budget e scadenze',money(Math.abs(r.nextFree)),r.nextFree<0?'negative':'');
       out.innerHTML=html;
     };

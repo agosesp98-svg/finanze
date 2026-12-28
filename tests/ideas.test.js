@@ -1,5 +1,12 @@
 const assert=require('assert');
-const {recap,subscriptions}=require('../ideas.js');
+const {afford,recap,subscriptions}=require('../ideas.js');
+const engine={accountAvailability:()=>({margin:52,liquid:100,totalReserved:48,goalReserved:0,daysLeft:4,salary:'2027-01-10',obligations:[]}),
+  monthBreakdown:()=>({salaryNet:1000,plannedOutflow:800}),budgetTarget:b=>b.budget};
+const snapshot={settings:[],budgets:[{id:1,name:'Spesa',budget:40,spent:10},{id:2,name:'Benzina',budget:50,spent:55}]};
+assert.strictEqual(afford(engine,snapshot,0).free,22);
+assert.strictEqual(afford(engine,snapshot,25).free,-3);
+assert.strictEqual(afford(engine,snapshot,25,{budgetId:1}).free,22);
+assert.strictEqual(afford(engine,snapshot,40,{budgetId:1}).free,12);
 const expense=(title,date,amount,extra={})=>({type:'expense',title,date,amount,accountId:1,...extra});
 const moves=[expense('Musica','2026-10-05',10),expense('Musica','2026-11-05',10),expense('Musica','2026-12-05',11),
   expense('Pizza','2026-11-03',8),expense('Pizza','2026-11-10',9),expense('Pizza','2026-12-12',20),expense('Pizza','2026-12-28',9),
