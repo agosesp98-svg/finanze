@@ -82,7 +82,7 @@ const FinanceApp=(()=>{
     budgetNote.classList.toggle('budget-warning',budgetGap>0);
     budgetNote.textContent=budgetGap>0?'I budget superano di '+money(budgetGap)+' quello che ti resta.'
       :'Se li rispetti, avanzano '+money(availability.spendingAvailable-availability.totalBudget)+'.';
-    $('#homeBudgets').innerHTML=budgets.map(b=>{const target=FinanceEngine.budgetTarget(b),spent=Number(b.spent||0),over=spent>target;return '<button type="button" class="home-budget'+(over?' over':'')+'" data-budget="'+b.id+'"><span><b>'+esc(b.name)+'</b><strong>'+(over?'oltre di '+money(spent-target):money(target-spent))+'</strong></span><i><em style="width:'+clamp(spent/target*100,0,100)+'%"></em></i></button>'}).join('');
+    $('#homeBudgets').innerHTML=budgets.map(b=>{const target=FinanceEngine.budgetTarget(b),spent=Number(b.spent||0),over=spent>target;return '<button type="button" class="home-budget'+(over?' over':'')+'" data-budget="'+b.id+'"><span><b>'+esc(b.name)+'</b><strong>'+(over?'oltre di '+money(spent-target):money(FinanceEngine.budgetNeed(b,availability.daysLeft)))+'</strong></span><i><em style="width:'+clamp(spent/target*100,0,100)+'%"></em></i></button>'}).join('');
     $('#homePayday').textContent='Poi arriva lo stipendio: '+money(FinanceEngine.projectedIncome(state,availability.salary.slice(0,7)));
     const currentCycle=FinanceEngine.cycleStart(state.settings,now).slice(0,7);
     const breakdown=FinanceEngine.monthBreakdown(state,currentCycle,now);

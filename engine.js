@@ -9,6 +9,14 @@ const FinanceEngine=(()=>{
   const budgetTarget=b=>Number(b.targetBudget??b.budget??0);
   const budgetCeiling=b=>Number(b.ceilingBudget??b.budget??0);
 
+  // I budget si consumano a settimane (un quarto del totale ciascuna): conta solo ciò che serve
+  // per le settimane che mancano allo stipendio. La benzina non dipende dal calendario.
+  function budgetNeed(b,daysLeft){
+    const target=budgetTarget(b),rest=Math.max(0,Math.round((target-Number(b.spent||0))*100)/100);
+    if(/benzina|carburante/.test(norm(b.name)))return rest;
+    return Math.min(rest,Math.round(target/4*Math.ceil(Math.max(1,daysLeft)/7)*100)/100);
+  }
+
   function salaryDate(settings,now=new Date()){
     const configured=String(setting(settings,'nextSalaryDate','')||'');
     const today=iso(now);
@@ -297,7 +305,7 @@ const FinanceEngine=(()=>{
     const currentKey=monthKey(cycleStart(settings,now));
     const budgetItems=budgets.filter(b=>!b.archived&&budgetTarget(b)>0)
       .map(b=>({kind:'budget',id:b.id,name:b.name,
-        amount:key===currentKey?Math.max(0,budgetTarget(b)-Number(b.spent||0)):budgetTarget(b)}));
+        amount:key===currentKey?budgetNeed(b,daysBetween(iso(now),end)):budgetTarget(b)}));
     const budgetTotal=budgetItems.reduce((s,x)=>s+x.amount,0);
     const scheduled=[...scheduledCommitments(commitments,parse(start),3,liabilities),...(snapshot.excludeWeddingObligations?[]:weddingObligations(snapshot.weddingProjects||[]))];
     const pending=scheduled.filter(x=>!x.archived&&x.active!==false&&!x.paidDate
@@ -449,7 +457,7 @@ const FinanceEngine=(()=>{
     // Wallets are interchangeable for budgeting; the primary account is only a payment default.
     const spending=primary;
     const budgetTotal=moneyRound(budgets.filter(b=>!b.archived)
-      .reduce((s,b)=>s+Math.max(0,budgetTarget(b)-Number(b.spent||0)),0));
+      .reduce((s,b)=>s+budgetNeed(b,daysBetween(iso(now),salaryDate(settings,now))),0));
     const salary=salaryDate(settings,now),today=iso(now);
     const obligations=scheduledCommitments(commitments,now,6,liabilities)
       .filter(c=>c.active!==false&&!c.archived&&!c.paidDate&&c.dueDate&&c.dueDate<=salary
@@ -616,6 +624,6 @@ const FinanceEngine=(()=>{
     return{changed};
   }
 
-  return{norm,iso,parse,monthAnchor,goalMoved,goalReserve,isCashAccount,weddingObligations,parseQuickEntry,activityReminders,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
+  return{norm,iso,parse,monthAnchor,goalMoved,goalReserve,isCashAccount,weddingObligations,parseQuickEntry,activityReminders,salaryForecastMap,projectedIncome,calculate,accountAvailability,scheduledCommitments,loanCycleAudit,liabilityAmountForMonth,salaryDate,cycleStart,salaryCycleBounds,budgetTarget,budgetNeed,budgetCeiling,monthlyEquivalent,fixedMonthly,fixedBreakdown,monthBreakdown,goalStats,primaryGoal,projection,nextDateByCadence,syncBudgetCycle,repairSchedules};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FinanceEngine;

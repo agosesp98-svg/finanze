@@ -1,7 +1,7 @@
 const assert=require('assert');
 const {afford,recap,subscriptions}=require('../ideas.js');
 const engine={accountAvailability:()=>({margin:52,liquid:100,totalReserved:48,goalReserved:0,daysLeft:4,salary:'2027-01-10',obligations:[]}),
-  monthBreakdown:()=>({salaryNet:1000,plannedOutflow:800}),budgetTarget:b=>b.budget};
+  monthBreakdown:()=>({salaryNet:1000,plannedOutflow:800}),budgetTarget:b=>b.budget,budgetNeed:b=>Math.max(0,b.budget-b.spent)};
 const snapshot={settings:[],budgets:[{id:1,name:'Spesa',budget:40,spent:10},{id:2,name:'Benzina',budget:50,spent:55}]};
 assert.strictEqual(afford(engine,snapshot,0).free,22);
 assert.strictEqual(afford(engine,snapshot,25).free,-3);

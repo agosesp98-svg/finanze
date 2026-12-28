@@ -25,7 +25,7 @@
       if(cash<0)uncovered.push({name:x.name,amount:Number(x.amount||0),date:x.dueDate});
     }
     const lines=state.budgets.filter(b=>!b.archived&&engine.budgetTarget(b)>0)
-      .map(b=>({id:b.id,name:b.name,rest:cents(Math.max(0,engine.budgetTarget(b)-Number(b.spent||0))),over:cents(Math.max(0,Number(b.spent||0)-engine.budgetTarget(b)))}));
+      .map(b=>({id:b.id,name:b.name,rest:engine.budgetNeed(b,a.daysLeft),over:cents(Math.max(0,Number(b.spent||0)-engine.budgetTarget(b)))}));
     const budgets=cents(lines.reduce((s,b)=>s+b.rest,0));
     // Se la spesa rientra in un budget, quella parte è già messa da parte: non va contata due volte.
     const covered=Math.min(amount,lines.find(b=>String(b.id)===String(budgetId))?.rest||0);
@@ -126,7 +126,7 @@
       const minus=n=>'− '+money(n);
       html+='<h3>Il conto</h3>'+line('Nei portafogli','',money(r.liquid))+line('Scadenze da pagare','',minus(r.reserved))+
         (r.goals?line('Messi da parte per obiettivi','',minus(r.goals)):'')+
-        r.lines.map(b=>line('Budget '+b.name,b.over?'Già superato di '+money(b.over):'Ancora da spendere',minus(b.rest))).join('')+
+        r.lines.map(b=>line('Budget '+b.name,b.over?'Già superato di '+money(b.over):'Serve ancora fino allo stipendio',minus(b.rest))).join('')+
         (amount?line('Questa spesa',r.covered?money(r.covered)+' sono già nel budget':'',minus(cents(amount-r.covered))):'')+
         line(r.free<0?'Mancano':'Restano liberi','',money(Math.abs(r.free)),r.free<0?'negative':'');
       if(r.uncovered.length)html+='<h3>Scadenze scoperte</h3>'+r.uncovered.slice(0,4).map(x=>line(x.name,when(x.date),money(x.amount),'negative')).join('');
